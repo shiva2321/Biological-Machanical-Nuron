@@ -62,7 +62,7 @@ def _make_model(d_in: int, d_out: int, seed: int, ablate_gate: bool = False) -> 
         alpha_homeo=0.05,
         tau_spine=2.5,
         use_precision=True,
-        #precision_ridge=1.0,
+        precision_ridge=1.0,
         ablate_self_gating=ablate_gate,
         seed=seed,
     ))

@@ -1,19 +1,28 @@
-# Archive — Retired Prototypes, Refuted Engines & Non-Essential Extras
+# Archive — Retired Prototypes, Refuted Engines & Archived `v1` Tracks
 
-This directory holds obsolete prototypes, refuted experimental modules, and large cached/telemetry artifacts removed from the active workspace during the repository reorganization (`2026-11-24`).
+This directory holds retired `v1` experimental tracks, refuted engines, and task-specific `v1` scripts moved out of the active workspace so branch **`v2`** remains clean and focused on building a **single general-purpose unified neuron architecture and learning algorithm**.
 
-## Contents
+---
 
-| Subdirectory | Archived Items | Reason |
-| :--- | :--- | :--- |
-| `legacy_js_prototype/` | `experiment/`, `package.json`, `run_data_generator.js`, `run_experiment_suite.js`, `server.js`, `test_pong.js`, `plot_results.py` | Early Stage-0 JavaScript/browser prototype superseded by the Python `rpn/neuron_v2/` package. |
-| `refuted_crfn_maze_extras/` | `Launch_Maze_GUI.bat`, `crfn_live_terminal_maze.py`, `crfn_live_telemetry.json` (7.46 MB), `crfn_trained_cache.pkl` (244 KB) | Auxiliaries and large caches for the `B-31`/`B-32` CRFN maze runs (`REFUTED` in `docs/CLAIMS.md`). |
-| `refuted_experiments/` | `crfn_symbolic_engine.py` + `crfn_b47_*` + `test_crfn_symbolic_engine.py` (`B-47 REFUTED`); `crfn_causal_engine.py` + `crfn_b48_*` + `test_causal_generalization.py` (`B-48 REFUTED`); `word_formation.py` + `rpn_word_formation_benchmark.py` + `test_rpn_word_formation.py` (failed pre-registered Born-gate refusal falsifier: `58.75% < 70%`) | Refuted/self-falsified experimental modules kept for historical traceability without cluttering `rpn/neuron_v2/`. |
+## Subdirectories
 
-## Why Certain Legacy Files Remain in Place
+| Directory | Contents | Reason |
+|---|---|---|
+| `legacy_js_prototype/` | Stage-0 JS/browser prototype (`experiment/`, `server.js`, etc.) | Superseded by Python `rpn/`. |
+| `refuted_crfn_maze_extras/` | Maze telemetry, CLI player, launcher, `.pkl` cache (`B-31`/`B-32` REFUTED) | Refuted maze extras removed from active workspace. |
+| `refuted_experiments/` | `crfn_b47_*`, `crfn_b48_*`, `word_formation*` (`REFUTED` / falsified) | Refuted/self-falsified prototypes kept for traceability. |
+| `v1_tracks/biophysics/` | Wave-4 standalone track modules & benchmarks (`B-33..B-37`) | Task-specific standalone tracks superseded by `v2`. |
+| `v1_tracks/capn/` | Wave-4 CAPN modules, benchmarks & unit tests (`B-38..B-46`) | Task-specific standalone modules superseded by `v2`. |
+| `v1_tracks/rpn_crfn_legacy/` | Unpinned legacy RPN/CRFN stress, Kuramoto, and Stage 1–5 files | Old exploration scripts no longer needed for `v2`. |
+| `dmcn_v1/benchmarks/` | Task-specific `v1` DMCN/PDNC benchmark & plotting scripts | Superseded on `v2` (`main` retains full `v1` snapshot). |
 
-Per `GEMINI.md` §14, `.integrity/` and `rpn/tests/integrity/` are locked (`LOCK.sha256`) and must not be modified by agents:
+---
 
-1. **`results/*/`:** Retained in place as immutable experimental evidence records referenced by `docs/CLAIMS.md`.
-2. **16 legacy `*result*.json` files** (including root `experiment_results.json` and `rpn/*.json`): Pinned at their exact paths by `.integrity/legacy_results.txt` and `rpn/tests/integrity/test_artifact_claims.py`.
-3. **Legacy `rpn/neuron_v2/{core,crfn}/` and `rpn/benchmarks/*.py` files** listed in `.integrity/lint_baseline.json` or imported by `rpn/tests/integrity/`: Pinned at their exact paths so `python .integrity/run_gates.py` stays green without weakening or regenerating locked baselines.
+## Why Specific Legacy Files Stay Outside `archive/`
+
+Per `GEMINI.md` §14, `.integrity/` and `rpn/tests/integrity/` are locked (`LOCK.sha256`) and cannot be altered without explicit human owner approval (`INTEGRITY_HUMAN_APPROVED=1`):
+
+1. **`results/`**: Retained as immutable pre-registered experiment records (`results/dmcn_*`, `docs/CLAIMS.md`).
+2. **16 legacy `*result*.json` files** (root `experiment_results.json` and `rpn/*.json`): Pinned at their paths by `.integrity/legacy_results.txt`.
+3. **34 legacy Python modules/benchmarks/tests** inside `rpn/neuron_v2/{core,crfn,substrate}/`, `rpn/benchmarks/`, and `rpn/tests/`: Either directly/transitively imported by locked `rpn/tests/integrity/` or grandfathered by exact file path in `.integrity/lint_baseline.json`. Keeping those exact 34 paths untouched keeps `python .integrity/run_gates.py` (`--fast` and `--full`) 100% green without editing locked gate files.
+4. **`rpn/neuron_v2/dmcn/` + `rpn/tests/test_dmcn.py`**: Retained cleanly as the `v1` reference baseline for `v1` vs. `v2` regression comparisons.
