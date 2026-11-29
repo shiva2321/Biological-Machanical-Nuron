@@ -45,16 +45,24 @@ class UnifiedDendriticLayer(nn.Module):
         self.is_readout = bool(is_readout)
         self.linear_readout = bool(is_readout and linear_readout)
         self.n_branches = 1 if self.linear_readout else int(cfg.n_branches)
-        self.n_spines = int(cfg.n_spine_scales)
+        self.n_spines = 0 if self.linear_readout else int(cfg.n_spine_scales)
         self.n_rows = self.d_out * self.n_branches
 
-        # Feature layout: [x_norm (d_in), transient (d_in), spine_re (K*d_in), spine_im (K*d_in), scale_feat (1), bias (1)]
-        if self.n_spines > 0:
+        # Feature layout:
+        # - linear_readout: [x (d_in), bias (1)] (avoids redundant double RMS/spine on already-conditioned h)
+        # - dendritic cell: [x_norm (d_in), transient (d_in), spine_re (K*d_in), spine_im (K*d_in), scale_feat (1), bias (1)]
+        if self.linear_readout:
+            self.d_psi = self.d_in + 1
+            self.idx_scale = -1
+            self.idx_bias = self.d_psi - 1
+        elif self.n_spines > 0:
             self.d_psi = (2 + 2 * self.n_spines) * self.d_in + 2
+            self.idx_scale = self.d_psi - 2
+            self.idx_bias = self.d_psi - 1
         else:
             self.d_psi = 2 * self.d_in + 2
-        self.idx_scale = self.d_psi - 2
-        self.idx_bias = self.d_psi - 1
+            self.idx_scale = self.d_psi - 2
+            self.idx_bias = self.d_psi - 1
 
         layer_seed = int(cfg.seed) + int(layer_seed_offset) * 1009
 
@@ -208,6 +216,12 @@ class UnifiedDendriticLayer(nn.Module):
         bsz = int(x_mat.shape[0])
         dev = x_mat.device
         dtype = x_mat.dtype
+
+        if self.linear_readout:
+            bias_col = torch.ones((bsz, 1), device=dev, dtype=dtype)
+            psi = torch.cat([x_mat, bias_col], dim=1)
+            return x_mat, psi, torch.zeros((bsz, 1), device=dev, dtype=dtype)
+
         abl = self.cfg.ablation
 
         if abl.ablate_sensory_conditioning:
@@ -371,6 +385,88 @@ class UnifiedDendriticLayer(nn.Module):
 
         return h
 
+    def _condition_sequence(
+        self,
+        x_seq: torch.Tensor,
+        dt: float,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Strictly causal batched sequence conditioning `(B, T, d_in)` -> final-tick `(x_norm, psi, s_raw)`."""
+        bsz, t_steps, _ = x_seq.shape
+        dev = x_seq.device
+        dtype = x_seq.dtype
+        if self.linear_readout:
+            x_last = x_seq[:, -1, :]
+            bias_col = torch.ones((bsz, 1), device=dev, dtype=dtype)
+            return x_last, torch.cat([x_last, bias_col], dim=1), torch.zeros((bsz, 1), device=dev, dtype=dtype)
+
+        abl = self.cfg.ablation
+        dt_f = max(1e-4, float(dt))
+        alpha_tr = 1.0 - math.exp(-dt_f / max(1e-4, self.cfg.tau_transient))
+
+        e_rms = torch.ones((bsz, 1), device=dev, dtype=dtype)
+        tr_ema = torch.zeros((bsz, self.d_in), device=dev, dtype=dtype)
+        transient = torch.zeros((bsz, self.d_in), device=dev, dtype=dtype)
+        x_norm = x_seq[:, 0, :]
+        s_raw = torch.zeros((bsz, 1), device=dev, dtype=dtype)
+
+        use_spines = (self.n_spines > 0) and (not abl.ablate_spine_bank)
+        if use_spines:
+            assert self.spine_taus is not None and self.spine_omegas is not None
+            r_k = torch.exp(-dt_f / self.spine_taus).reshape(1, self.n_spines, 1)
+            ang = (self.spine_omegas * dt_f).reshape(1, self.n_spines, 1)
+            c_rot = r_k * torch.cos(ang)
+            s_rot = r_k * torch.sin(ang)
+            one_m_r = 1.0 - r_k
+            z_re = torch.zeros((bsz, self.n_spines, self.d_in), device=dev, dtype=dtype)
+            z_im = torch.zeros((bsz, self.n_spines, self.d_in), device=dev, dtype=dtype)
+        else:
+            c_rot = None
+            s_rot = None
+            one_m_r = None
+            z_re = None
+            z_im = None
+
+        for t in range(t_steps):
+            xt = x_seq[:, t, :]
+            if abl.ablate_sensory_conditioning:
+                x_norm = xt
+                s_raw = torch.zeros((bsz, 1), device=dev, dtype=dtype)
+            else:
+                q_t = (xt * xt).mean(dim=-1, keepdim=True)
+                e_rms = q_t if t == 0 else torch.maximum((1.0 - self.cfg.alpha_rms) * e_rms, q_t)
+                x_norm = torch.clamp(xt / torch.sqrt(e_rms + self.cfg.eps_rms), -8.0, 8.0)
+                s_raw = torch.tanh(0.5 * torch.log(e_rms + self.cfg.eps_rms))
+
+            if not abl.ablate_spine_bank:
+                if t == 0:
+                    tr_ema = x_norm.clone()
+                    transient = torch.zeros_like(x_norm)
+                else:
+                    transient = x_norm - tr_ema
+                    tr_ema = (1.0 - alpha_tr) * tr_ema + alpha_tr * x_norm
+
+            if use_spines and z_re is not None and z_im is not None and c_rot is not None and s_rot is not None and one_m_r is not None:
+                xn = x_norm.unsqueeze(1)
+                new_re = c_rot * z_re - s_rot * z_im + one_m_r * xn
+                new_im = s_rot * z_re + c_rot * z_im
+                z_re = new_re
+                z_im = new_im
+
+        g_scale = self._scale_gate_value()
+        s_feat = s_raw * g_scale
+        bias_col = torch.ones((bsz, 1), device=dev, dtype=dtype)
+        if self.n_spines > 0:
+            if use_spines and z_re is not None and z_im is not None:
+                spine_feats = torch.cat(
+                    [z_re.reshape(bsz, -1), z_im.reshape(bsz, -1)], dim=1
+                )
+            else:
+                spine_feats = torch.zeros((bsz, 2 * self.n_spines * self.d_in), device=dev, dtype=dtype)
+            psi = torch.cat([x_norm, transient, spine_feats, s_feat, bias_col], dim=1)
+        else:
+            psi = torch.cat([x_norm, transient, s_feat, bias_col], dim=1)
+        return x_norm, psi, s_raw
+
     @torch.no_grad()
     def forward(
         self,
@@ -379,6 +475,13 @@ class UnifiedDendriticLayer(nn.Module):
         stateless_eval: bool = False,
     ) -> torch.Tensor:
         x_dev = x.to(device=self.W.device, dtype=self.W.dtype)
+        if x_dev.ndim == 3:
+            x_norm, psi, s_raw = self._condition_sequence(x_dev, dt=dt)
+            h = self._compute_from_psi(x_norm, psi, s_raw, cache=not stateless_eval)
+            if not stateless_eval:
+                self._was_1d = False
+            return h.clone()
+
         was_1d = x_dev.ndim == 1
         x_mat = x_dev.reshape(1, self.d_in) if was_1d else x_dev.reshape(-1, self.d_in)
         x_norm, psi, s_raw = self._condition_input(x_mat, dt=dt, stateless_eval=stateless_eval)
@@ -520,7 +623,11 @@ class UnifiedDendriticLayer(nn.Module):
         self.W.add_(step_w, alpha=eff_eta).mul_(self.topology.mask)
 
         # 3. Local adaptation of the single scalar log-scale gate (replaces 4 duplicate mini-nets!)
-        if (not self.cfg.ablation.ablate_scale_gate) and (not self.cfg.ablation.ablate_sensory_conditioning):
+        if (
+            self.idx_scale >= 0
+            and (not self.cfg.ablation.ablate_scale_gate)
+            and (not self.cfg.ablation.ablate_sensory_conditioning)
+        ):
             g_s = torch.sigmoid(self.scale_gate_logit)
             w_scale = self.W[:, self.idx_scale]  # (n_rows,)
             d_loss_dg = ((delta_branch_flat @ w_scale) * self._last_scale_raw.squeeze(1)).mean()

@@ -419,3 +419,26 @@ def test_actor_critic_o1_state_and_td_eligibility():
     assert buf_bytes_end == buf_bytes_start
     assert float((ac.encoder[0].W - w0_enc).abs().max().item()) > 0.0
     assert float((ac.actor.W - w0_act).abs().max().item()) > 0.0
+
+
+def test_batched_3d_sequence_matches_step_by_step_exact_parity():
+    """3D batched sequence forward `(B, T, d_in)` must match step-by-step `(d_in,)` forward identically."""
+    cfg = UnifiedDMCNv2Config(n_branches=2, n_spine_scales=3, seed=103)
+    layer_seq = UnifiedDendriticLayer(5, 4, cfg, dtype=torch.float64)
+    layer_step = UnifiedDendriticLayer(5, 4, cfg, dtype=torch.float64)
+
+    gen = torch.Generator().manual_seed(103)
+    seqs = torch.randn(3, 8, 5, generator=gen, dtype=torch.float64) * 2.5
+
+    y_batch = layer_seq(seqs, dt=1.0, stateless_eval=True)
+    y_steps = []
+    for b in range(3):
+        layer_step.reset_temporal_state()
+        yb = None
+        for t in range(8):
+            yb = layer_step(seqs[b, t], dt=1.0, stateless_eval=False)
+        assert yb is not None
+        y_steps.append(yb)
+    y_ref = torch.stack(y_steps, dim=0)
+    torch.testing.assert_close(y_batch, y_ref, atol=1e-10, rtol=1e-10)
+
