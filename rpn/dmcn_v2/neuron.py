@@ -153,9 +153,13 @@ class UnifiedDendriticLayer(nn.Module):
         self.register_buffer("accum_db", torch.zeros((self.d_in, self.d_out), device=device, dtype=dtype))
         self.accum_steps = 0
 
-        # Subspace-preserving per-branch scalar RMS conditioning (O(n_rows) memory; preserves P x_old = 0)
+        # Subspace-preserving per-branch scalar RMS (used with OWM) + local elementwise synaptic BONG (used without OWM)
         self.register_buffer("branch_rms", torch.zeros((self.n_rows, 1), device=device, dtype=dtype))
         self.register_buffer("fb_rms", torch.zeros((1, self.d_out), device=device, dtype=dtype))
+        self.register_buffer("syn_m_w", torch.zeros((self.n_rows, self.d_psi), device=device, dtype=dtype))
+        self.register_buffer("syn_v_w", torch.zeros((self.n_rows, self.d_psi), device=device, dtype=dtype))
+        self.register_buffer("syn_m_b", torch.zeros((self.d_in, self.d_out), device=device, dtype=dtype))
+        self.register_buffer("syn_v_b", torch.zeros((self.d_in, self.d_out), device=device, dtype=dtype))
         self.opt_steps = 0
 
         # Cached local pre/post tensors for strictly local plasticity (zero autograd)
@@ -189,13 +193,11 @@ class UnifiedDendriticLayer(nn.Module):
         self.accum_db.zero_()
         self.accum_steps = 0
 
-    @torch.no_grad()
     def _scale_gate_value(self) -> torch.Tensor:
         if self.cfg.ablation.ablate_scale_gate or self.cfg.ablation.ablate_sensory_conditioning:
             return torch.zeros_like(self.scale_gate_logit)
         return torch.sigmoid(self.scale_gate_logit)
 
-    @torch.no_grad()
     def _condition_input(
         self,
         x_mat: torch.Tensor,
@@ -291,7 +293,6 @@ class UnifiedDendriticLayer(nn.Module):
             psi = torch.cat([x_norm, transient, s_feat, bias_col], dim=1)
         return x_norm, psi, s_raw
 
-    @torch.no_grad()
     def _branch_activation(self, u: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         """Smooth blend of monotonic tanh and non-monotonic dCaAP band-pass conductance."""
         th = torch.tanh(u)
@@ -309,7 +310,6 @@ class UnifiedDendriticLayer(nn.Module):
         dout = (1.0 - rho) * d_th + rho * d_dcaap
         return out, dout
 
-    @torch.no_grad()
     def _compute_from_psi(
         self,
         x_norm: torch.Tensor,
@@ -394,7 +394,6 @@ class UnifiedDendriticLayer(nn.Module):
         h = self._compute_from_psi(self._last_x_norm, self._last_psi, self._last_scale_raw, cache=True)
         return h[0].clone() if self._was_1d else h.clone()
 
-    @torch.no_grad()
     def _apical_to_branch_error(
         self,
         apical_signal: torch.Tensor,
@@ -443,7 +442,6 @@ class UnifiedDendriticLayer(nn.Module):
 
         return delta_soma, delta_branch_flat
 
-    @torch.no_grad()
     def _compute_local_gradients(
         self,
         delta_soma: torch.Tensor,
@@ -513,12 +511,10 @@ class UnifiedDendriticLayer(nn.Module):
         else:
             step_w = g_cond
 
-        # Norm clip for numerical stability
+        # Elementwise clip preserves scale-independence across layer widths (avoids 1/sqrt(N) shrinkage)
         clip_v = float(self.cfg.grad_clip)
         if clip_v > 0.0:
-            wnorm = float(torch.linalg.norm(step_w).item())
-            if wnorm > clip_v:
-                step_w = step_w * (clip_v / (wnorm + 1e-12))
+            step_w = torch.clamp(step_w, -clip_v, clip_v)
 
         eff_eta = float(self.cfg.eta) * float(eta_scale)
         self.W.add_(step_w, alpha=eff_eta).mul_(self.topology.mask)
@@ -541,9 +537,7 @@ class UnifiedDendriticLayer(nn.Module):
             g_b_cond = g_b / (torch.sqrt(self.fb_rms / bc2) + float(self.cfg.eps_opt))
             step_b = g_b_cond - float(self.cfg.lambda_kp) * self.B_fb
             if clip_v > 0.0:
-                bnorm = float(torch.linalg.norm(step_b).item())
-                if bnorm > clip_v:
-                    step_b = step_b * (clip_v / (bnorm + 1e-12))
+                step_b = torch.clamp(step_b, -clip_v, clip_v)
             self.B_fb.add_(step_b, alpha=eff_eta_fb)
 
         # 5. Update Block-OWM projector with current presynaptic subspace
@@ -673,16 +667,19 @@ class UnifiedDendriticLayer(nn.Module):
     @torch.no_grad()
     def accumulate_eligibility(self, apical_sensitivity: torch.Tensor) -> torch.Tensor:
         """Update local TD(lambda) eligibility traces and propagate sensitivity down via `B_fb`."""
+        assert self._last_psi is not None and self._last_x_norm is not None
         delta_soma, delta_branch_flat = self._apical_to_branch_error(apical_sensitivity)
-        g_w, g_b = self._compute_local_gradients(delta_soma, delta_branch_flat, include_burst_oja=False)
+        inv_bsz = 1.0 / float(max(1, int(self._last_psi.shape[0])))
 
         if self.cfg.ablation.ablate_eligibility:
-            self.elig_w.copy_(g_w)
-            self.elig_b.copy_(g_b)
+            torch.mm(delta_branch_flat.T, self._last_psi, out=self.elig_w)
+            self.elig_w.mul_(inv_bsz)
+            torch.mm(self._last_x_norm.T, delta_soma, out=self.elig_b)
+            self.elig_b.mul_(inv_bsz)
         else:
             decay = float(self.cfg.gamma_elig) * float(self.cfg.lambda_elig)
-            self.elig_w.mul_(decay).add_(g_w)
-            self.elig_b.mul_(decay).add_(g_b)
+            self.elig_w.mul_(decay).addmm_(delta_branch_flat.T, self._last_psi, alpha=inv_bsz)
+            self.elig_b.mul_(decay).addmm_(self._last_x_norm.T, delta_soma, alpha=inv_bsz)
 
         apical_prev = delta_soma @ self.B_fb.T
         return apical_prev[0] if self._was_1d else apical_prev
@@ -712,12 +709,23 @@ class UnifiedDendriticLayer(nn.Module):
         g_proj = self.projector.project(g_w, ablate=abl_proj) * self.topology.mask
 
         self.opt_steps += 1
+        b1 = float(self.cfg.beta_mom)
         b2 = float(self.cfg.beta_rms)
+        bc1 = 1.0 - (b1 ** self.opt_steps)
         bc2 = 1.0 - (b2 ** self.opt_steps)
-        active_per_row = self.topology.mask.sum(dim=1, keepdim=True).clamp(min=1.0)
-        row_sq = (g_proj * g_proj).sum(dim=1, keepdim=True) / active_per_row
-        self.branch_rms.mul_(b2).add_(row_sq, alpha=1.0 - b2)
-        g_cond = g_proj / (torch.sqrt(self.branch_rms / bc2) + float(self.cfg.eps_opt))
+        eps_o = float(self.cfg.eps_opt)
+
+        if abl_proj:
+            # Local per-synapse BONG (momentum + diagonal RMS): prevents dense features from starving sparse inputs
+            self.syn_m_w.mul_(b1).add_(g_proj, alpha=1.0 - b1)
+            self.syn_v_w.mul_(b2).addcmul_(g_proj, g_proj, value=1.0 - b2)
+            g_cond = (self.syn_m_w / bc1) / (torch.sqrt(self.syn_v_w / bc2) + eps_o)
+        else:
+            # Subspace-preserving per-branch scalar RMS when OWM projection is active
+            active_per_row = self.topology.mask.sum(dim=1, keepdim=True).clamp(min=1.0)
+            row_sq = (g_proj * g_proj).sum(dim=1, keepdim=True) / active_per_row
+            self.branch_rms.mul_(b2).add_(row_sq, alpha=1.0 - b2)
+            g_cond = g_proj / (torch.sqrt(self.branch_rms / bc2) + eps_o)
 
         if self.cfg.lambda_kp > 0.0:
             w_null = self.projector.project(self.W, ablate=abl_proj) * self.topology.mask
@@ -727,30 +735,31 @@ class UnifiedDendriticLayer(nn.Module):
 
         clip_v = float(self.cfg.grad_clip)
         if clip_v > 0.0:
-            wnorm = float(torch.linalg.norm(step_w).item())
-            if wnorm > clip_v:
-                step_w = step_w * (clip_v / (wnorm + 1e-12))
+            step_w = torch.clamp(step_w, -clip_v, clip_v)
 
         eff_eta = float(self.cfg.eta) * float(eta_scale)
         self.W.add_(step_w, alpha=eff_eta).mul_(self.topology.mask)
 
         if not self.cfg.ablation.ablate_kolen_pollack:
-            col_sq = (g_b * g_b).mean(dim=0, keepdim=True)
-            self.fb_rms.mul_(b2).add_(col_sq, alpha=1.0 - b2)
-            g_b_cond = g_b / (torch.sqrt(self.fb_rms / bc2) + float(self.cfg.eps_opt))
+            if abl_proj:
+                self.syn_m_b.mul_(b1).add_(g_b, alpha=1.0 - b1)
+                self.syn_v_b.mul_(b2).addcmul_(g_b, g_b, value=1.0 - b2)
+                g_b_cond = (self.syn_m_b / bc1) / (torch.sqrt(self.syn_v_b / bc2) + eps_o)
+            else:
+                col_sq = (g_b * g_b).mean(dim=0, keepdim=True)
+                self.fb_rms.mul_(b2).add_(col_sq, alpha=1.0 - b2)
+                g_b_cond = g_b / (torch.sqrt(self.fb_rms / bc2) + eps_o)
             step_b = g_b_cond - float(self.cfg.lambda_kp) * self.B_fb
             if clip_v > 0.0:
-                bnorm = float(torch.linalg.norm(step_b).item())
-                if bnorm > clip_v:
-                    step_b = step_b * (clip_v / (bnorm + 1e-12))
+                step_b = torch.clamp(step_b, -clip_v, clip_v)
             self.B_fb.add_(step_b, alpha=float(self.cfg.eta_fb) * float(eta_scale))
 
         if use_owm and self._last_psi is not None:
             self.projector.update(self._last_psi, ablate=abl_proj)
 
-        # Correlation-guided rewiring on RL burst magnitude
-        if self._last_psi is not None:
-            self.topology.observe_correlation(step_w.abs().mean(dim=1, keepdim=True).T, self._last_psi[:1])
+        # Full-trajectory TD-modulated correlation-guided SET rewiring (uses unmasked accum_dw across all frames)
+        if self.topology.is_sparse:
+            self.topology.observe_local_activity((self.accum_dw * inv_n).abs())
             _, w_updated = self.topology.maybe_rewire(
                 self.W,
                 regrow_std=self.w_init_std * 0.25,

@@ -71,6 +71,13 @@ class SparseTopologyManager(nn.Module):
         self.corr_ema.mul_(1.0 - self.alpha_corr).add_(local_corr, alpha=self.alpha_corr)
 
     @torch.no_grad()
+    def observe_local_activity(self, grad_mag: torch.Tensor) -> None:
+        """Accumulate full-trajectory TD-modulated local correlation EMA directly."""
+        if not self.is_sparse:
+            return
+        self.corr_ema.mul_(1.0 - self.alpha_corr).add_(grad_mag, alpha=self.alpha_corr)
+
+    @torch.no_grad()
     def maybe_rewire(
         self,
         w_flat: torch.Tensor,

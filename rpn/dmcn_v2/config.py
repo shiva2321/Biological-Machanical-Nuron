@@ -75,6 +75,7 @@ class UnifiedDMCNv2Config:
     eta_oja: float = 0.002
     eta_scale_gate: float = 0.05
     lambda_kp: float = 0.005
+    beta_mom: float = 0.90
     beta_rms: float = 0.98
     eps_opt: float = 1e-6
     prospective_beta: float = 0.5

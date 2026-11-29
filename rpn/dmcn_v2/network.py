@@ -164,10 +164,12 @@ class UnifiedDMCNv2Network(nn.Module):
         return y_pred, mse
 
     @torch.no_grad()
-    def solve_readout_gram(self) -> None:
+    def solve_readout_gram(self, align_fb_steps: int = 0) -> None:
         top = self.layers[-1]
         if top.gram_head is not None:
             top.solve_gram()
+            for _ in range(int(align_fb_steps)):
+                top.weight_mirror_step(batch_probes=32, probe_std=0.5, eta_wm=0.25)
 
     @torch.no_grad()
     def layer_diagnostics(self) -> List[Dict[str, float]]:
@@ -234,10 +236,8 @@ class UnifiedDMCNv2ActorCritic(nn.Module):
             dtype=dtype,
         )
 
-        # Causal running advantage normalizer (reduces cross-seed RL variance)
-        self.adv_mean = 0.0
-        self.adv_var = 1.0
-        self.adv_count = 0
+        # Online causal RMS scale tracker for TD error (zero mean-shift so Bellman V(s) stays unbiased!)
+        self.td_rms_sq = 1.0
         self._act_gen = torch.Generator(device="cpu").manual_seed(int(cfg.seed) + 42421)
 
     @torch.no_grad()
@@ -269,10 +269,15 @@ class UnifiedDMCNv2ActorCritic(nn.Module):
         greedy: bool = False,
         dt: float = 1.0,
     ) -> Tuple[int, float]:
-        """Select action, compute V(s), and accumulate local TD(lambda) eligibility traces."""
-        h = self._encode(obs, dt=dt, stateless_eval=greedy)
-        logits = self.actor(h, dt=dt, stateless_eval=greedy)
-        val = float(self.critic(h, dt=dt, stateless_eval=greedy)[0].item())
+        """Select action, compute V(s), and accumulate local TD(lambda) eligibility traces.
+
+        Note: temporal state (causal transient & spines) updates normally during greedy
+        episode rollouts (`reset_episode()` clears state between episodes); only `value_only()`
+        peeks statelessly at `s_{t+1}` without mutating step-t caches.
+        """
+        h = self._encode(obs, dt=dt, stateless_eval=False)
+        logits = self.actor(h, dt=dt, stateless_eval=False)
+        val = float(self.critic(h, dt=dt, stateless_eval=False)[0].item())
 
         probs = torch.softmax(logits, dim=-1)
         if greedy:
@@ -315,21 +320,13 @@ class UnifiedDMCNv2ActorCritic(nn.Module):
         done: bool,
         consolidate: Optional[bool] = None,
     ) -> float:
-        """Compute causal TD error, normalize advantage online, and modulate all traces."""
+        """Compute unbiased causal TD error and modulate all local eligibility traces."""
         td_err = float(reward + (0.0 if done else self.cfg.gamma_elig * v_next) - v_curr)
-
-        # Strictly causal online normalization (update stats AFTER normalizing current td_err)
-        if self.adv_count >= 10:
-            td_norm = (td_err - self.adv_mean) / (math.sqrt(max(1e-6, self.adv_var)) + 1e-4)
-        else:
-            td_norm = td_err
-        td_clip = max(-2.5, min(2.5, td_norm))
-
-        alpha_adv = 0.02
-        self.adv_count += 1
-        delta_m = td_err - self.adv_mean
-        self.adv_mean += alpha_adv * delta_m
-        self.adv_var = (1.0 - alpha_adv) * self.adv_var + alpha_adv * (delta_m * delta_m)
+        # Scale-only causal RMS normalization on terminal steps (never shifts 0.0 -> nonzero!)
+        if done:
+            self.td_rms_sq = 0.98 * self.td_rms_sq + 0.02 * (td_err * td_err)
+        rms = math.sqrt(max(0.25, self.td_rms_sq))
+        td_clip = max(-2.0, min(2.0, td_err / rms))
 
         do_cons = bool(done) if consolidate is None else bool(consolidate)
         self.actor.apply_rpe(td_clip, consolidate=do_cons)
