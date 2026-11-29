@@ -9,12 +9,13 @@ Orchestrates stacks of identical `UnifiedDendriticLayer` cells with:
 """
 from __future__ import annotations
 
+from dataclasses import replace
 import math
 from typing import Dict, List, Optional, Sequence, Tuple
 import torch
 import torch.nn as nn
 
-from .config import UnifiedDMCNv2Config
+from .config import DMCNv2Ablation, UnifiedDMCNv2Config
 from .neuron import UnifiedDendriticLayer
 
 
@@ -187,6 +188,9 @@ class UnifiedDMCNv2ActorCritic(nn.Module):
         cfg: UnifiedDMCNv2Config,
         beta_entropy: float = 0.01,
         critic_apical_weight: float = 0.5,
+        critic_eta_mult: float = 1.0,
+        clean_readout_heads: bool = True,
+        terminal_only_td: bool = False,
         device: torch.device | str = "cpu",
         dtype: torch.dtype = torch.float32,
     ) -> None:
@@ -197,6 +201,7 @@ class UnifiedDMCNv2ActorCritic(nn.Module):
         self.n_actions = int(n_actions)
         self.beta_entropy = float(beta_entropy)
         self.critic_apical_weight = float(critic_apical_weight)
+        self.terminal_only_td = bool(terminal_only_td)
 
         enc_dims = [int(d_obs), *[int(d) for d in hidden_dims]]
         enc_layers: List[UnifiedDendriticLayer] = []
@@ -215,10 +220,39 @@ class UnifiedDMCNv2ActorCritic(nn.Module):
         self.encoder = nn.ModuleList(enc_layers)
         d_feat = enc_dims[-1]
 
+        # Readout heads avoid redundant second-stage sensory RMS/transient on already-conditioned h
+        if clean_readout_heads:
+            head_abl = replace(
+                cfg.ablation,
+                ablate_sensory_conditioning=True,
+                ablate_spine_bank=True,
+            )
+            actor_cfg = replace(
+                cfg,
+                ablation=head_abl,
+                weight_init_scale=cfg.weight_init_scale * 0.12,
+                fb_init_scale=cfg.fb_init_scale * 0.12,
+            )
+            critic_cfg = replace(
+                cfg,
+                ablation=head_abl,
+                eta=cfg.eta * float(critic_eta_mult),
+                eta_fb=cfg.eta_fb * float(critic_eta_mult),
+                weight_init_scale=cfg.weight_init_scale * 0.03,
+                fb_init_scale=cfg.fb_init_scale * 0.03,
+            )
+        else:
+            actor_cfg = cfg
+            critic_cfg = replace(
+                cfg,
+                eta=cfg.eta * float(critic_eta_mult),
+                eta_fb=cfg.eta_fb * float(critic_eta_mult),
+            )
+
         self.actor = UnifiedDendriticLayer(
             d_in=d_feat,
             d_out=self.n_actions,
-            cfg=cfg,
+            cfg=actor_cfg,
             is_readout=True,
             linear_readout=True,
             layer_seed_offset=len(enc_layers) + 1,
@@ -228,7 +262,7 @@ class UnifiedDMCNv2ActorCritic(nn.Module):
         self.critic = UnifiedDendriticLayer(
             d_in=d_feat,
             d_out=1,
-            cfg=cfg,
+            cfg=critic_cfg,
             is_readout=True,
             linear_readout=True,
             layer_seed_offset=len(enc_layers) + 2,
@@ -321,6 +355,8 @@ class UnifiedDMCNv2ActorCritic(nn.Module):
         consolidate: Optional[bool] = None,
     ) -> float:
         """Compute unbiased causal TD error and modulate all local eligibility traces."""
+        if self.terminal_only_td and (not done) and reward == 0.0:
+            return 0.0
         td_err = float(reward + (0.0 if done else self.cfg.gamma_elig * v_next) - v_curr)
         # Scale-only causal RMS normalization on terminal steps (never shifts 0.0 -> nonzero!)
         if done:
