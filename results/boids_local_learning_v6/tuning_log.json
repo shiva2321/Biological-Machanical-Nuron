@@ -1,0 +1,168 @@
+{
+  "tuning_seeds": [
+    100,
+    101,
+    102
+  ],
+  "trials": [
+    {
+      "task": "taskA",
+      "lr": 0.025,
+      "floor": 0.25,
+      "val_dmcn_acc": 99.00000095367432
+    },
+    {
+      "task": "taskA",
+      "lr": 0.04,
+      "floor": 0.5,
+      "val_dmcn_acc": 99.00000095367432
+    },
+    {
+      "task": "taskA",
+      "lr": 0.06,
+      "floor": 0.8,
+      "val_dmcn_acc": 96.49999936421712
+    },
+    {
+      "task": "taskB",
+      "lr": 0.02,
+      "floor": 0.8,
+      "val_dmcn_acc": 82.87037014961243
+    },
+    {
+      "task": "taskB",
+      "lr": 0.035,
+      "floor": 1.5,
+      "val_dmcn_acc": 78.42592597007751
+    },
+    {
+      "task": "taskB",
+      "lr": 0.05,
+      "floor": 2.0,
+      "val_dmcn_acc": 75.83333253860474
+    },
+    {
+      "task": "taskB",
+      "lr": 0.07,
+      "floor": 3.0,
+      "val_dmcn_acc": 70.64814766248067
+    },
+    {
+      "task": "taskE_spawn",
+      "lr": 0.03,
+      "floor": 1.0,
+      "lock_omega": 20.0,
+      "val_avg_acc": 61.88271641731262
+    },
+    {
+      "task": "taskE_spawn",
+      "lr": 0.045,
+      "floor": 1.5,
+      "lock_omega": 30.0,
+      "val_avg_acc": 57.87037014961243
+    },
+    {
+      "task": "taskE_spawn",
+      "lr": 0.06,
+      "floor": 2.0,
+      "lock_omega": 40.0,
+      "val_avg_acc": 55.92592656612396
+    },
+    {
+      "task": "taskE_spawn",
+      "lr": 0.045,
+      "floor": 1.5,
+      "lock_omega": 50.0,
+      "val_avg_acc": 56.29629674885009
+    },
+    {
+      "task": "taskF_fmnist",
+      "lr": 0.02,
+      "floor": 1.0,
+      "val_dmcn_acc": 64.15000359217326
+    },
+    {
+      "task": "taskF_fmnist",
+      "lr": 0.04,
+      "floor": 2.0,
+      "val_dmcn_acc": 60.75000365575155
+    },
+    {
+      "task": "taskF_fmnist",
+      "lr": 0.06,
+      "floor": 3.0,
+      "val_dmcn_acc": 56.73333605130514
+    },
+    {
+      "task": "taskF_fmnist",
+      "lr": 0.08,
+      "floor": 4.0,
+      "val_dmcn_acc": 56.633337338765465
+    }
+  ],
+  "selected_hparams": {
+    "taskA_lr": 0.025,
+    "taskA_floor": 0.25,
+    "taskB_lr": 0.02,
+    "taskB_floor": 0.8,
+    "taskE_lr": 0.03,
+    "taskE_floor": 1.0,
+    "taskE_stiffness": 2.0,
+    "taskE_lock_omega": 20.0,
+    "taskE_pull": 0.06,
+    "taskF_lr": 0.02,
+    "taskF_floor": 1.0
+  },
+  "_meta": {
+    "exp_id": "boids_local_learning_v6",
+    "git_commit": "0209cef84be6e7fc3258b15b759892df460daaf5",
+    "git_dirty": true,
+    "seeds": [
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019
+    ],
+    "config": {
+      "purpose": "validation_tuning",
+      "selected_hparams": {
+        "taskA_lr": 0.025,
+        "taskA_floor": 0.25,
+        "taskB_lr": 0.02,
+        "taskB_floor": 0.8,
+        "taskE_lr": 0.03,
+        "taskE_floor": 1.0,
+        "taskE_stiffness": 2.0,
+        "taskE_lock_omega": 20.0,
+        "taskE_pull": 0.06,
+        "taskF_lr": 0.02,
+        "taskF_floor": 1.0
+      },
+      "fmnist_device": "cuda"
+    },
+    "command": "rpn/benchmarks/boids_local_learning_v6_benchmark.py --mode both --workers 6",
+    "timestamp_utc": "2026-11-30T05:11:43+00:00",
+    "python": "3.12.10",
+    "tuning_seeds": [
+      100,
+      101,
+      102
+    ]
+  }
+}

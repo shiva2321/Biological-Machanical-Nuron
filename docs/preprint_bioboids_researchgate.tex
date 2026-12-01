@@ -1,0 +1,739 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=0.9in,top=0.95in,bottom=0.95in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.misc,fit,backgrounds}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/boids_paper/}}
+
+\definecolor{accentblue}{HTML}{0F4C81}
+\definecolor{slateink}{HTML}{334155}
+\definecolor{softblue}{HTML}{EFF6FF}
+\definecolor{softamber}{HTML}{FFFBEB}
+\definecolor{softgreen}{HTML}{ECFDF5}
+\definecolor{softgray}{HTML}{F8FAFC}
+\definecolor{bordergray}{HTML}{94A3B8}
+\definecolor{amberborder}{HTML}{D97706}
+\definecolor{greenborder}{HTML}{059669}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=accentblue,
+    citecolor=accentblue,
+    urlcolor=accentblue,
+    pdftitle={BioBoids: Strictly Local, Backpropagation-Free Learning with Decoupled Variance Normalization, Mushroom-Spine Consolidation, and Efference-Copy Resets},
+    pdfauthor={Shivam Prajapati}
+}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softgray},
+    frame=single,
+    rulecolor=\color{bordergray},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=0.6em,
+    xrightmargin=0.6em,
+    aboveskip=0.8em,
+    belowskip=0.8em
+}
+
+% Clean, zero-overflow academic callout boxes (100% align*-safe via lrbox environment)
+\newsavebox{\calloutsavebox}
+\newcommand{\keybox}[2]{%
+\par\vspace{0.45em}\noindent%
+\setlength{\fboxsep}{7pt}\setlength{\fboxrule}{0.8pt}%
+\fcolorbox{accentblue!65}{softblue}{%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}%
+{\small\bfseries\color{accentblue}#1}\par\vspace{0.25em}{\small #2}%
+\end{minipage}}\par\vspace{0.45em}%
+}
+
+\newenvironment{workedbox}[1]{%
+\def\callouttitle{#1}%
+\setlength{\fboxsep}{7pt}\setlength{\fboxrule}{0.6pt}%
+\begin{lrbox}{\calloutsavebox}%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}%
+{\small\bfseries\color{slateink}\callouttitle}\par\vspace{0.25em}\small%
+}{%
+\end{minipage}\end{lrbox}%
+\par\vspace{0.45em}\noindent%
+\fcolorbox{bordergray}{softgray}{\usebox{\calloutsavebox}}\par\vspace{0.45em}%
+}
+
+\newcommand{\caveatbox}[2]{%
+\par\vspace{0.45em}\noindent%
+\setlength{\fboxsep}{7pt}\setlength{\fboxrule}{0.8pt}%
+\fcolorbox{amberborder!75}{softamber}{%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}%
+{\small\bfseries\color{amberborder!85!black}#1}\par\vspace{0.25em}{\small #2}%
+\end{minipage}}\par\vspace{0.45em}%
+}
+
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+\emergencystretch=2.0em
+\setlist[itemize]{nosep,leftmargin=1.4em,itemsep=0.35em}
+\setlist[enumerate]{nosep,leftmargin=1.5em,itemsep=0.35em}
+
+\pagestyle{myheadings}
+\markright{\small\itshape Preprint --- BioBoids Local Learning (Companion Paper II)}
+
+\title{\vspace{-0.8em}\Large\bfseries BioBoids: Strictly Local, Backpropagation-Free Learning with Decoupled Variance Normalization, Mushroom-Spine Consolidation, and Efference-Copy Resets}
+
+\author{Shivam Prajapati \\[0.3em]
+\small Independent Researcher, Surat, Gujarat, India \\
+\small B.Sc.\ in Computer Science, University of Prince Edward Island, Canada \\[0.3em]
+\small Code \& Data (\texttt{v2} default branch): \url{https://github.com/shiva2321/Biological-Machanical-Nuron} \\[0.15em]
+\small\textit{Preprint --- Companion Paper II (Learning and Training Algorithm Track)}}
+\date{}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+\noindent Most modern neural networks learn through global backpropagation, which sends exact error vectors backward through symmetric weight transposes ($W^\top$). That approach works remarkably well on static datasets and GPUs, and I do not claim to replace it for training large foundation models. Biological brains, however, have no reverse weight-transport wires, and standard gradient pipelines often break down when motor physics suddenly flip online or when tasks arrive one after another without replay buffers.
+
+In this paper, I develop and evaluate \textbf{BioBoids} (\texttt{BioBoidsFinalLearner}), a strictly local, backpropagation-free learning algorithm (\texttt{requires\_grad=False}, zero \texttt{.backward()}, zero weight transport, zero replay buffers, and zero task-boundary labels). To separate the learning rule from the choice of neuron, I test the exact same algorithm on both standard point neurons (\texttt{RegularPointSubstrate}) and stateful dendritic neurons (\texttt{DMCNv2DendriticSubstrate}). Every claim was tested across nine pre-registered experiments (\texttt{v1}--\texttt{v8b}) using disjoint validation seeds (\texttt{100--102}) and $n=20$ held-out test seeds (\texttt{2000--2019}), alongside mandatory null controls and unit-tested baselines.
+
+Four clear findings come out of these runs, including two failures that revealed general rules of local plasticity:
+\begin{enumerate}
+    \item \textbf{Pure 3-rule flocking (\texttt{Boids-3}) is not enough.} Unsupervised competitive Hebbian rules stay at chance on 8D Distractor XOR ($50.17\% \pm 1.22\%$) and score below untrained random features on 10-class Digits ($84.61\% \pm 0.89\%$ vs.\ $86.94\% \pm 0.88\%$). A fourth causal signal---either a single global scalar reward or local prediction error---is needed.
+    \item \textbf{The Variance-Division Dichotomy.} Under antithetic local perturbation with a single scalar Dopamine broadcast ($M_{\text{DA}} \in \mathbb{R}$), dividing each synapse's update by its running root-mean-square ($1/\sqrt{\hat{v}_{ij}}$, \texttt{step\_mode="adam"}) solves dense $6\times$ distractor XOR (\textbf{$99.65\% \pm 0.31\%$} vs.\ $81.80\% \pm 7.22\%$ raw). On high-dimensional sparse images, however, that same division amplifies blank border noise and drops full official $60{,}000$-train / $10{,}000$-test $28\times 28$ Fashion-MNIST ($404\text{k}$ parameters) to $71.10\% \pm 0.56\%$. Disabling per-synapse division (\texttt{step\_mode="raw"}) inside the same trainer recovers $+12.05\text{ pp}$, reaching \textbf{$83.15\% \pm 0.11\%$} (\texttt{DMCNv2}) and \textbf{$83.39\% \pm 0.11\%$} (\texttt{Regular})---ahead of untrained readouts ($77.71\%$) and linear delta ($81.16\%$), while trailing exact-gradient Backprop MLP ($88.81\% \pm 0.11\%$). On Depth-4 Digits, \texttt{DMCNv2 (raw)} hits \textbf{$95.35\% \pm 0.50\%$} vs.\ Depth-4 Backprop ($96.79\% \pm 0.30\%$).
+    \item \textbf{Efference-Copy Phasic Noradrenaline Reset.} Keeping tonic surprise gain capped ($\text{lr\_mult} \le 1.25$) prevents overshoot on sudden $5\times$ gain shocks ($0.0298 \pm 0.0062$ immediate NMSE vs.\ $0.0520$ for Online AR(8) RLS). Pairing it with a dual-gated phasic reset reflex (\texttt{EfferenceNEResetController}) yields \textbf{$20/20$} 1D polarity-flip recoveries (steady MAE $0.146 \pm 0.026$) and \textbf{$19/20$} 2D $180^\circ$ motor-inversion recoveries (steady err $0.318 \pm 0.273$, immediate $0.600$) on \texttt{DMCNv2}, compared to $4/20$ (1D) and $0/20$ (2D) without the reflex. Giving a fairly LR-tuned \texttt{Online Backprop 2D} controller the exact same reflex cuts its steady error by $58\%$ ($0.784 \to 0.330$, $15/20 \to 18/20$), while backprop-free \texttt{BioBoidsFinal + DMCNv2} still recovers about $1.7\times$ faster immediately after inversion ($0.600$ vs.\ $1.036$).
+    \item \textbf{Scale-Matched Local $\text{SNR}^2$ Mushroom-Spine Consolidation.} Tracking each synapse's dimensionless signal-to-noise ratio enables boundary-free, replay-free continual learning on 96-neuron 3-task Rotated Digits ($0^\circ \to 90^\circ \to 180^\circ$). Matching spring stiffness and anchor pull to the raw step magnitude lifts accuracy from an unscaled collapse ($39.62\%$) to \textbf{$67.88\% \pm 0.64\%$}, beating unconsolidated local learning ($62.82\%$), naive Backprop Adam ($56.48\%$), and fairly tuned boundary-free Backprop Synaptic Intelligence ($66.11\% \pm 0.71\%$), while trailing task-boundary-oracle exact-Fisher Backprop EWC ($76.69\% \pm 0.58\%$).
+\end{enumerate}
+\end{abstract}
+
+\noindent\textbf{Keywords:} backpropagation-free learning, local plasticity, three-factor learning rules, antithetic perturbation, continual learning, predictive coding, noradrenaline reset, efference copy, dendritic neurons.
+
+\vspace{0.4em}\hrule\vspace{0.6em}
+
+\section{A Plain-English Overview (Before the Math)}
+
+If you are reading this without a deep learning background, here is the simple story behind this work.
+
+In 1987, Craig Reynolds~\cite{reynolds1987} showed that realistic bird flocks (``Boids'') do not need a leader bird giving orders. Every bird just follows three local rules: stay near your neighbors, do not bump into them, and match their heading. Complex group behavior emerges on its own.
+
+I started this project asking whether an artificial neural network could learn in the same decentralized way. In standard AI training (backpropagation), a central referee calculates exact math corrections at the output and sends them backward through reverse wires to every single connection. Can we throw away those reverse wires, let each neuron follow a small set of local rules, and still learn to classify clothing images, recover when a robot's controls suddenly flip backward, track sudden $5\times$ signal shocks, and remember old tasks without replaying past data?
+
+Across nine rounds of experiments---including several dead ends that broke along the way---four practical answers stood out:
+
+\begin{itemize}
+    \item \textbf{Three unsupervised flocking rules are not enough.} If neurons receive no hint at all about whether the network did well or poorly, they simply latch onto whichever input is loudest, even when that input is useless noise. You need a fourth rule: either one global ``warmer or colder'' chemical signal (like Dopamine) or local next-step prediction error.
+    \item \textbf{The ``Loud Heckler vs.\ Quiet Wallpaper'' trade-off.} Popular optimizers like Adam divide each synapse's update by how noisy that synapse has been ($1/\sqrt{v_{ij}}$), like automatic microphone volume leveling. When a faint useful signal is buried next to loud distractors, auto-leveling saves the day ($99.65\%$ vs.\ $81.80\%$). On real $28\times 28$ clothing images ($60{,}000$ Fashion-MNIST images), however, half the pixels are empty black border. Auto-leveling cranks those blank border pixels up to full volume, crashing accuracy from $83.15\%$ down to $71.10\%$. Turning off per-synapse division lets the exact same backprop-free algorithm reach $83.15\%$--$83.39\%$ on full Fashion-MNIST.
+    \item \textbf{The ``Backwards Bicycle'' reflex.} Imagine riding a bicycle whose handlebars suddenly steer in reverse. Trying harder with your old muscle memory drives you straight into the ditch ($0/20$ recoveries). I built a small causal alarm (\texttt{EfferenceNEResetController}) that compares what the agent expected its body to do against what actually happened. If reality goes backward twice in a row, it softens stale beliefs and triggers a 22-step ``let go and wobble'' re-exploration burst. That reflex rescued both my backprop-free learner ($20/20$ in 1D, $19/20$ in 2D) and a fairly tuned Online Backprop controller ($15/20 \to 18/20$, cutting 2D steady error by $58\%$).
+    \item \textbf{Hardening memories like clay into ceramic.} To avoid forgetting old tasks without saving old data, each synapse tracks how consistently it gets pushed in the same direction. Consistent synapses gradually stiffen into elastic anchors (``mushroom spines''), while noisy or unused synapses stay soft for future tasks. Once I matched the anchor spring stiffness to the raw step size, the backprop-free learner hit $67.88\%$ across three sequential tasks---ahead of both naive Backprop Adam ($56.48\%$) and boundary-free Backprop Synaptic Intelligence ($66.11\%$).
+\end{itemize}
+
+\section{Motivation, Biological Inspiration, and Companion Paper Scope}
+
+\subsection{Why Look Beyond Backpropagation?}
+Backpropagation computes exact gradients by sending error vectors backward through the transpose ($W^\top$) of every forward weight matrix. For static offline training on GPUs, it remains the gold standard. Still, three structural limits appear whenever learning must happen locally or online:
+\begin{enumerate}
+    \item \textbf{Weight transport:} Biological synapses are one-way chemical junctions; a downstream neuron cannot read the exact forward weight matrix of an upstream layer to compute $W^\top \delta$.
+    \item \textbf{Global locking:} Every layer must hold its activations in memory and wait for both the full forward pass and the full backward pass before updating.
+    \item \textbf{Online rigidity and forgetting:} Standard gradient descent overwrites earlier representations when tasks change without replay, and single-sample online updates can lock into bad feedback loops when motor dynamics invert.
+\end{enumerate}
+
+\subsection{Biological Ideas Used as Design Inspiration}
+I treat biology here as design inspiration rather than proof of correctness; every mechanism is tested by ablation and null controls. Five lines of prior research guided this algorithm: adaptability over static memorization~\cite{chollet2019}; grounded sensorimotor loops~\cite{harnad1990}; competitive Hebbian learning with lateral decorrelation~\cite{krotov2019,journe2023}; homeostatic scaling and self-organized criticality~\cite{bienenstock1982,turrigiano1998,beggs2003}; local predictive coding and free energy~\cite{rao1999,friston2010,song2024}; active dendrites~\cite{larkum2013,sacramento2018,gidon2020}; and three-factor eligibility rules gated by global scalar neuromodulators such as Dopamine~\cite{schultz1997,gerstner2018}. Even the COGITATE adversarial study~\cite{cogitate2025}, which falsified key predictions of both GNWT and IIT, reinforced that flexible cognition depends on recurrent local feedback and low-bandwidth global signaling rather than one-way feedforward sweeps.
+
+\subsection{Separating the Learning Algorithm from the Neuron Architecture}
+Much of the bio-inspired literature blurs what a *neuron* computes with how a *learning rule* updates weights. To keep that boundary clean, this research is split into two companion preprints hosted on the same GitHub repository (\url{https://github.com/shiva2321/Biological-Machanical-Nuron}). Companion Paper~I develops the stateful dendritic neuron architecture (\texttt{DMCNv2}) and its \texttt{PDNCv2} framework. This paper (Companion Paper~II) focuses strictly on the \textbf{BioBoids learning algorithm}, interacting with any neuron layer through a 4-method black-box interface (Table~\ref{tab:substrate}).
+
+\begin{table}[H]
+\centering
+\caption{Pluggable 4-method substrate interface used to test \texttt{BioBoidsFinal} identically on regular point neurons and \texttt{DMCNv2} dendritic neurons.}
+\label{tab:substrate}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lp{4.2cm}p{4.3cm}p{5.0cm}@{}}
+\toprule
+\textbf{Method} & \textbf{Plain-English Role} & \textbf{\texttt{RegularPointSubstrate}} & \textbf{\texttt{DMCNv2DendriticSubstrate}} \\
+\midrule
+\texttt{extract\_psi(x, dt)} & Turn raw input into local presynaptic features $\psi$ & Appends constant bias: $\psi = [x, 1]$ & Multi-scale causal oscillatory spines + branch features from \texttt{UnifiedDendriticLayer} \\
+\texttt{forward\_from\_psi(psi, xi)} & Compute output $h$ with optional local noise $\xi$ & $h = \tanh(\psi W^\top + \xi)$ & Active dendritic nonlinearity (\texttt{tanh} + \texttt{dCaAP}) + paired multiplication with row noise $\xi$ \\
+\texttt{local\_soma\_to\_row\_drive(dh)} & Map soma correction $\Delta h$ to local branches & Identity ($\Delta h$) & Repeats soma drive across each neuron's dendritic branches \\
+\texttt{regulate\_weights(cap)} & Bound each neuron's incoming weight budget & Caps rows where $\|W_i\|_2 > W_{\max}$ & Same per-row Euclidean norm cap \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Why Pure 3-Rule Flocking (\texttt{Boids-3}) Fails}
+Before adding any reward or prediction terms, I tested whether Reynolds' three rules alone---Cohesion (Soft-WTA Hebbian attraction), Separation (lateral anti-Hebbian repulsion), and Alignment (homeostatic threshold and weight-norm scaling)---could learn real tasks. Think of trying to learn chess in a room where a bright strobe light flashes in the corner: pure unsupervised rules only notice whatever has the highest variance, so they build a detector for the strobe light and ignore the quiet chess pieces.
+
+In experiment \texttt{v1} ($n=20$ held-out seeds), I compared four strictly local rule families: \texttt{Boids-3} (pure unsupervised), \texttt{PredBoids-4} (local predictive settling), \texttt{ContrastBoids-4} (Forward-Forward local goodness contrast~\cite{hinton2022}), and \texttt{NeuroBoids-4} (antithetic babbling with a single scalar Dopamine broadcast). As shown in Figure~\ref{fig:v1_spawn} (left), \texttt{Boids-3} stayed at pure chance on 8D Distractor XOR ($50.17\% \pm 1.22\%$, matching the blind control $50.45\%$) and scored \emph{below} untrained random features on 10-class Digits ($84.61\% \pm 0.89\%$ vs.\ $86.94\% \pm 0.88\%$ on \texttt{DMCNv2}; $86.93\%$ vs.\ $89.17\%$ on \texttt{Regular}). Adding a single scalar Dopamine broadcast (\texttt{NeuroBoids-4}) immediately jumped to $87.40\%$ on XOR and $95.83\%$ on Digits, while \texttt{PredBoids-4} handled closed-loop online prediction. Pure 3-rule flocking creates statistical geometry, not task-directed credit assignment.
+
+\clearpage
+\section{The Unified \texttt{BioBoidsFinal} Learning Algorithm}
+
+Over eight iterations (\texttt{v1} through \texttt{v8b}), every validated mechanism was distilled into one unified trainer, \texttt{BioBoidsFinalLearner}, paired with a standalone causal surprise module, \texttt{EfferenceNEResetController}. Figure~\ref{fig:bioboids_flow} shows the full dual-mode architecture.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.42cm and 0.85cm,
+    box/.style={rectangle, rounded corners=3pt, draw=accentblue, fill=softblue, text width=5.6cm, align=center, font=\footnotesize, inner sep=4pt, line width=0.7pt},
+    amberbox/.style={rectangle, rounded corners=3pt, draw=amberborder, fill=softamber, text width=5.6cm, align=center, font=\footnotesize, inner sep=4pt, line width=0.7pt},
+    smallbox/.style={rectangle, rounded corners=3pt, draw=amberborder, fill=softamber, text width=3.1cm, align=center, font=\scriptsize, inner sep=4pt, line width=0.7pt},
+    greenbox/.style={rectangle, rounded corners=3pt, draw=greenborder, fill=softgreen, text width=7.2cm, align=center, font=\footnotesize, inner sep=4pt, line width=0.8pt},
+    decision/.style={diamond, aspect=2.1, draw=accentblue, fill=softgray, align=center, font=\footnotesize, inner sep=2pt, line width=0.7pt},
+    arrow/.style={-{Stealth[length=2.2mm]}, thick, draw=slateink!80!black}
+]
+\node[greenbox, text width=6.6cm] (in) {\textbf{Input $x$} (Sensory Frame or State--Action Pair)};
+\node[decision, below=0.36cm of in] (mode) {Operating\\Mode?};
+
+% Left branch: Mode A
+\node[box, below left=0.45cm and 0.45cm of mode] (bab) {\textbf{Rule 1: Antithetic Local Babbling}\\Inject $+\xi$ and $-\xi$ at every neuron ($\sigma$ scaled by tonic NE)};
+\node[box, below=0.34cm of bab] (fwd) {\textbf{Forward Pass Only (\texttt{torch.no\_grad})}\\Compute $h^+$ and $h^-$ via Pluggable Substrate};
+\node[box, below=0.34cm of fwd] (da) {\textbf{Single-Scalar Dopamine Broadcast}\\$M_{\text{DA}} = R(h^+) - R(h^-)$ (1 scalar / sample)};
+\node[box, below=0.34cm of da] (rawg) {\textbf{Strictly Local Synaptic Trace}\\$g_{ij} = (M_{\text{DA}} \cdot \xi_i)\,\bar{\psi}_j / (2\sigma^2)$};
+\node[box, below=0.34cm of rawg] (stats) {\textbf{Rule 2: Local Synaptic EMA Stats}\\$m_{ij}$ (direction), $v_{ij}$ (variance); decoupled \texttt{raw} vs.\ \texttt{adam}};
+\node[box, below=0.34cm of stats] (cons) {\textbf{Rule 3: Selective $\text{SNR}^2$ Mushroom Spines}\\$\Omega_{ij} \mathrel{+}= r_c c_{ij}^2 \mathbb{I}(m g > 0)$; elastic anchor pull};
+
+% Right branch: Mode B
+\node[amberbox, below right=0.45cm and 0.45cm of mode] (pred) {\textbf{Local Prediction BEFORE Update}\\$\hat{y}_t = h_0 G_0$, error $e_t = y_t - \hat{y}_t$};
+\node[amberbox, below=0.34cm of pred] (eff) {\textbf{Rule 4a: Efference-Copy Surprise}\\$S_t = \text{RMS}(e_t) / (\text{RMS}(y_t) + 0.30)$};
+\node[decision, aspect=1.9, draw=amberborder, below=0.36cm of eff, font=\scriptsize] (ne) {\texttt{EfferenceNE}\\$\rho_t > 2.2 \land S_t > 0.35$\\for 2 steps?};
+\node[smallbox, below left=0.45cm and -0.5cm of ne] (rst) {\textbf{Phasic NE Reset}\\Decay $G_0 \leftarrow 0.55 G_0$\\Re-babble 22--24 steps};
+\node[smallbox, below right=0.45cm and -0.5cm of ne] (cap) {\textbf{Bounded Tonic NE}\\$\text{lr\_mult} \le 1.25$\\(No $5\times$ overshoot)};
+\node[amberbox, below=1.65cm of ne] (set) {\textbf{Rule 4b: Local Predictive Settling}\\Relax $h^*$ for $K=3$ local steps; update $G_l, W_l$ locally};
+
+% Bottom shared homeostasis
+\node[greenbox, below=0.52cm of cons, xshift=3.45cm] (hom) {\textbf{Rule 5: Per-Neuron Homeostatic Norm Cap} \quad Clamp $\|W_i\|_2 \le W_{\max}$};
+
+\draw[arrow] (in) -- (mode);
+\draw[arrow] (mode.west) -| node[pos=0.25, above, font=\scriptsize\itshape] {Mode A: Perception / CL} (bab.north);
+\draw[arrow] (mode.east) -| node[pos=0.25, above, font=\scriptsize\itshape] {Mode B: Control / Streams} (pred.north);
+\draw[arrow] (bab) -- (fwd);
+\draw[arrow] (fwd) -- (da);
+\draw[arrow] (da) -- (rawg);
+\draw[arrow] (rawg) -- (stats);
+\draw[arrow] (stats) -- (cons);
+\draw[arrow] (pred) -- (eff);
+\draw[arrow] (eff) -- (ne);
+\draw[arrow] (ne.west) -| node[pos=0.35, above, font=\scriptsize] {Yes (Flip)} (rst.north);
+\draw[arrow] (ne.east) -| node[pos=0.35, above, font=\scriptsize] {No} (cap.north);
+\draw[arrow] (rst.south) |- ([yshift=0.18cm]set.north) -- (set.north);
+\draw[arrow] (cap.south) |- ([yshift=0.18cm]set.north) -- (set.north);
+\draw[arrow] (cons.south) |- (hom.west);
+\draw[arrow] (set.south) |- (hom.east);
+\end{tikzpicture}
+\caption{Complete dual-mode architecture of \texttt{BioBoidsFinalLearner}. Mode~A trains perception, deep hierarchies, and continual learning via antithetic local babbling, a single scalar Dopamine broadcast, decoupled step normalization, and selective $\text{SNR}^2$ mushroom-spine consolidation. Mode~B trains online embodied control and non-stationary streams via local predictive settling gated by \texttt{EfferenceNEResetController}. Both modes share strictly local per-row weight-norm homeostasis.}
+\label{fig:bioboids_flow}
+\end{figure}
+
+\clearpage
+\subsection{Rule 1: Antithetic Local Babbling and Single-Scalar Dopamine Broadcast}
+
+\textbf{Intuition.} Imagine coaching a blindfolded archer without being allowed to say ``aim two inches left and one inch up'' (which would be a backprop error vector). You can only clap louder or softer---one single number. How can the archer learn? Every neuron runs a paired micro-experiment:
+\begin{enumerate}
+    \item First, every neuron nudges its activity by a small random perturbation $+\xi_i$, and the whole network receives one scalar score $R^+$.
+    \item Next, every neuron nudges by the exact opposite amount $-\xi_i$, receiving one scalar score $R^-$.
+    \item One scalar chemical signal, $M_{\text{DA}} = R^+ - R^-$, is broadcast identically to every neuron.
+    \item Each synapse checks only its own local notes: when I nudged $+\xi_i$ while input $\psi_j$ was active, did the organism score higher ($M_{\text{DA}} > 0$) or lower ($M_{\text{DA}} < 0$)?
+\end{enumerate}
+Using paired $+\xi$ and $-\xi$ nudges cancels baseline sample difficulty. Without pairing, an easy image would reward a terrible random twitch simply because the raw score happened to be high.
+
+\textbf{Exact Formulation.} Let layer $l \in \{0, \dots, L-1\}$ have weight matrix $W^{(l)} \in \mathbb{R}^{R_l \times D_l}$, where $R_l = d_{\text{out}} \cdot n_{\text{branches}}$. Tracking an EMA of batch reward $\bar{R}_t = 0.92\,\bar{R}_{t-1} + 0.08\,\bar{r}_t$, the tonic exploration scale is:
+\begin{equation}
+s_{\text{NE}} = 0.45 + 0.45\sqrt{\operatorname{clip}(-\bar{R}_t,\, 0,\, 2.5)}, \qquad \sigma_t = \sigma_{\text{bab}}\, s_{\text{NE}}.
+\end{equation}
+Draw $\xi^{(l)} \sim \mathcal{N}(0, \sigma_t^2 I)$ of shape $(B, R_l)$ and run two purely forward passes under \texttt{@torch.no\_grad()}:
+\begin{equation}
+h^{(l)+} = f_l(\psi^{(l)+}, +\xi^{(l)}), \qquad h^{(l)-} = f_l(\psi^{(l)-}, -\xi^{(l)}).
+\end{equation}
+For classification with target class $y_b$, each sample receives one scalar log-likelihood $R_b^\pm = \log\operatorname{softmax}(h_b^{(L)\pm})_{y_b}$, giving the scalar broadcast $M_{\text{DA}, b} = R_b^+ - R_b^- \in \mathbb{R}$. Using the midpoint presynaptic feature $\bar{\psi}^{(l)} = \frac{1}{2}(\psi^{(l)+} + \psi^{(l)-})$, every synapse $(i, j)$ computes its raw local eligibility correlation:
+\begin{equation}
+g^{(l)} = \frac{1}{2\sigma_t^2 B}\left(M_{\text{DA}} \odot \xi^{(l)}\right)^\top \bar{\psi}^{(l)}.
+\end{equation}
+
+\begin{workedbox}{Step-by-Step Worked Calculation: Antithetic Babbling (1 Sample, 1 Synapse)}
+Suppose $\sigma_t = 0.20$, presynaptic activity is $\bar{\psi}_j = 1.0$, and neuron $i$ babbles with $\xi_i = +0.20$:
+\begin{align*}
+\text{1. Denominator scale:} \quad & 2\sigma_t^2 = 2 \times (0.20)^2 = 2 \times 0.04 = 0.08. \\
+\text{2. Paired scores:} \quad & R^+ = -0.60, \qquad R^- = -0.90. \\
+\text{3. Dopamine broadcast:} \quad & M_{\text{DA}} = R^+ - R^- = (-0.60) - (-0.90) = +0.30. \\
+\text{4. Local trace numerator:} \quad & M_{\text{DA}} \cdot \xi_i \cdot \bar{\psi}_j = (+0.30)(+0.20)(1.0) = +0.06. \\
+\text{5. Synaptic estimate:} \quad & g_{ij} = \frac{+0.06}{0.08} = +0.75.
+\end{align*}
+Notice that $+0.75$ equals the central finite difference $\frac{R(u+\xi) - R(u-\xi)}{2\xi} = \frac{0.30}{0.40} = +0.75$. Every synapse estimates its own directional derivative locally with zero backward graph.
+\end{workedbox}
+
+\subsection{Rule 2: Decoupled Step Mode vs.\ Local Statistics (The Variance-Division Dichotomy)}
+
+\textbf{Intuition.} Every synapse keeps two local running diaries: $m_{ij}$ (average push direction) and $v_{ij}$ (average squared push magnitude). Standard Adam divides direction by loudness ($m_{ij} / \sqrt{v_{ij}}$), which acts like automatic microphone volume leveling.
+
+My experiments revealed a sharp split in how auto-leveling behaves under single-scalar learning:
+\begin{itemize}
+    \item \textbf{Dense multi-scale distractors (Task A, 8D XOR):} Two signal channels whisper while six Gaussian distractors shout at $6\times$ variance. Dividing by $\sqrt{\hat{v}_{ij}}$ (\texttt{step\_mode="adam"}) turns down the distractors and boosts the signal, lifting accuracy from $81.80\%$ to $99.65\%$.
+    \item \textbf{High-dimensional sparse images (Task F, $28\times 28$ Fashion-MNIST):} Half the 784 border pixels are near-zero empty background. Single-scalar babbling still leaks tiny accidental fluctuations (say $0.001$) into those border synapses. Dividing by $\sqrt{\hat{v}_{ij}}$ cranks those blank border pixels up roughly $1{,}000\times$ until empty wallpaper noise competes with the garment edges, crashing accuracy by $-12.05\text{ pp}$ ($71.10\%$ vs.\ $83.15\%$).
+\end{itemize}
+The clean architectural rule is to keep $(m_{ij}, v_{ij})$ running locally at every synapse (since Rule~3 needs them for memory consolidation), while decoupling whether the weight update divides by $\sqrt{\hat{v}_{ij}}$.
+
+\textbf{Exact Formulation.} At step $t \ge 1$ with $\beta_1 = 0.85$, $\beta_2 = 0.99$, and $\epsilon = 10^{-4}$, first record directional agreement before updating $m$:
+\begin{equation}
+\text{coh}^+_{ij} = \mathbb{I}\!\left(m_{ij}^{(t-1)} \cdot g_{ij}^{(t)} > 0\right),
+\end{equation}
+then update local moments and bias-corrected estimates:
+\begin{equation}
+m_{ij}^{(t)} = \beta_1 m_{ij}^{(t-1)} + (1-\beta_1) g_{ij}^{(t)}, \qquad v_{ij}^{(t)} = \beta_2 v_{ij}^{(t-1)} + (1-\beta_2) \big(g_{ij}^{(t)}\big)^2,
+\end{equation}
+\begin{equation}
+\hat{m}_{ij} = \frac{m_{ij}^{(t)}}{1-\beta_1^t}, \qquad \hat{v}_{ij} = \frac{v_{ij}^{(t)}}{1-\beta_2^t}, \qquad r_{ij} = \sqrt{\hat{v}_{ij}} + \epsilon.
+\end{equation}
+The step vector $s^{(l)}$ then selects one of two modes:
+\begin{equation}
+s^{(l)} = \begin{cases}
+\operatorname{clip}\!\left(\hat{m}^{(l)} / r^{(l)},\,-3.0,\,3.0\right), & \text{if \texttt{step\_mode = "adam"},} \\[0.4em]
+g^{(l)} \cdot \min\!\left(1.0,\; \dfrac{2.0}{\|g^{(l)}\|_F + 10^{-12}}\right), & \text{if \texttt{step\_mode = "raw"}.}
+\end{cases}
+\end{equation}
+
+\begin{workedbox}{Step-by-Step Worked Calculation: Foreground Pixel vs.\ Dead Border Pixel}
+Compare two synapses over 20 steps with $\epsilon = 10^{-4}$: a foreground edge pixel receiving consistent $g_0 = +1.0$ ($\hat{m}_0 = 1.0, \sqrt{\hat{v}_0} = 1.0$) and a dead border pixel receiving tiny babbling leakage $g_1 = +0.001$ ($\hat{m}_1 = 0.001, \sqrt{\hat{v}_1} = 0.001$).
+
+\textbf{In \texttt{raw} mode:}
+\begin{align*}
+s_0 &= 1.000, \qquad s_1 = 0.001 \implies \left|\frac{s_1}{s_0}\right| = 0.001 \;\;(0.1\%).
+\end{align*}
+\textbf{In \texttt{adam} mode:}
+\begin{align*}
+s_0 &= \frac{1.0}{1.0 + 0.0001} = 0.9999, \qquad s_1 = \frac{0.001}{0.001 + 0.0001} = 0.9091, \\
+\left|\frac{s_1}{s_0}\right| &= \frac{0.9091}{0.9999} = 0.9092 \;\;(90.9\% \text{ --- a } \mathbf{909\times} \text{ noise amplification!}).
+\end{align*}
+Table~\ref{tab:border_calc} summarizes this mechanism, which directly explains the $12.05\text{ pp}$ Fashion-MNIST gap in Figure~\ref{fig:dichotomy}.
+\end{workedbox}
+
+\begin{table}[H]
+\centering
+\caption{Worked calculation contrasting a foreground pixel ($g_0 = 1.0$) against a dead border pixel with babbling leakage ($g_1 = 0.001$).}
+\label{tab:border_calc}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+\textbf{Step Mode} & \textbf{Foreground $s_0$} & \textbf{Border $s_1$} & \textbf{Noise/Signal $|s_1/s_0|$} & \textbf{Effect on 784D Vision} \\
+\midrule
+\texttt{step\_mode="raw"} & $1.0000$ & $0.0010$ & $0.001$ ($0.1\%$) & Border stays silent ($83.15\%$ F-MNIST) \\
+\texttt{step\_mode="adam"} & $0.9999$ & $0.9091$ & $0.909$ ($90.9\%$) & $909\times$ noise amplification ($71.10\%$ drop) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Rule 3: Selective Per-Synapse $\text{SNR}^2$ Mushroom-Spine Consolidation}
+
+\textbf{Intuition.} Standard neural networks forget earlier tasks because every weight stays just as soft as wet clay forever. In biological brains, new thin spines are highly plastic, while synapses that repeatedly carry reliable signal thicken into actin-stabilized mushroom spines that resist overwriting. A synapse can measure its own reliability locally---with zero task labels and zero replay---using its signal-to-noise ratio $c_{ij} = |\hat{m}_{ij}| / (\sqrt{\hat{v}_{ij}} + \epsilon) \in [0, 1]$:
+\begin{itemize}
+    \item Consistent pushes ($+0.6, +0.6, +0.6, \dots$) give $|\hat{m}_{ij}| \approx \sqrt{\hat{v}_{ij}} \implies c_{ij}^2 \approx 1.0$ (stiffen this synapse).
+    \item Alternating noise ($+0.6, -0.6, +0.6, \dots$) cancels $\hat{m}_{ij} \to 0 \implies c_{ij}^2 \approx 0$ (leave it soft).
+    \item Silent zero pixels give $\text{coh}^+_{ij} = 0$ (zero stiffening).
+\end{itemize}
+
+\textbf{Exact Formulation.} Each synapse stores local stiffness $\Omega_{ij} \in [0, 50]$ (initialized to $0$) and a slow anchor $W_{ij}^{\text{anc}}$ (initialized to $W_{ij}^{(0)}$):
+\begin{equation}
+c_{ij} = \operatorname{clip}\!\left(\frac{|\hat{m}_{ij}|}{\sqrt{\hat{v}_{ij}} + \epsilon},\,0,\,1\right), \qquad \text{coh}_{ij} = c_{ij}^2 \cdot \text{coh}^+_{ij},
+\end{equation}
+\begin{equation}
+k_{ij} = \kappa \Omega_{ij}, \qquad \gamma_{ij} = \frac{1}{1+k_{ij}}, \qquad a_{ij} = \frac{k_{ij}}{1+k_{ij}}, \qquad p_{ij} = \lambda_{\text{anc}}\, a_{ij}\, \big(W_{ij} - W_{ij}^{\text{anc}}\big),
+\end{equation}
+\begin{align}
+W_{ij} &\leftarrow W_{ij} + \eta\big(\gamma_{ij} s_{ij} - p_{ij}\big), \qquad
+\Omega_{ij} \leftarrow \min\!\big(50.0,\; \Omega_{ij} + r_c \text{coh}_{ij}\big), \\
+W_{ij}^{\text{anc}} &\leftarrow W_{ij}^{\text{anc}} + \frac{0.04}{1+\Omega_{ij}}\big(W_{ij} - W_{ij}^{\text{anc}}\big).
+\end{align}
+
+\begin{workedbox}{Step-by-Step Worked Calculation: The Step-Scale Matching Law}
+When I first ran \texttt{v8} on Task~E using \texttt{step\_mode="raw"} with spring constants copied from \texttt{adam} ($\kappa = 10.0, \lambda_{\text{anc}} = 0.06$), 3-task accuracy collapsed to $39.62\%$. Tracing one synapse with $\Omega = 1.0$, drift $W - W^{\text{anc}} = 0.20$, and raw gradient step $s = 0.03$ shows why:
+
+\textbf{Case A --- Unscaled \texttt{v8} ($\kappa = 10.0,\; \lambda_{\text{anc}} = 0.06$):}
+\begin{align*}
+k &= 10.0 \times 1.0 = 10.0, \qquad \gamma = \frac{1}{11} = 0.0909, \qquad a = \frac{10}{11} = 0.9091, \\
+\text{Forward push:} \quad \gamma s &= 0.0909 \times 0.03 = 0.00273, \\
+\text{Backward pull:} \quad p &= 0.06 \times 0.9091 \times 0.20 = 0.01091 \quad (\mathbf{4\times} \text{ stronger than learning}).
+\end{align*}
+
+\textbf{Case B --- Scale-matched \texttt{v8b} ($\kappa = 0.5,\; \lambda_{\text{anc}} = 0.001$):}
+\begin{align*}
+k &= 0.5 \times 1.0 = 0.5, \qquad \gamma = \frac{1}{1.5} = 0.6667, \qquad a = \frac{0.5}{1.5} = 0.3333, \\
+\text{Forward push:} \quad \gamma s &= 0.6667 \times 0.03 = 0.02000, \\
+\text{Backward pull:} \quad p &= 0.001 \times 0.3333 \times 0.20 = 0.000067 \quad (\text{gentle memory anchor}).
+\end{align*}
+Because \texttt{raw} steps are $20$--$50\times$ smaller than \texttt{adam}'s $O(1)$ normalized steps, unscaled springs cemented the network solid during Task~0. Matching $(\kappa, \lambda_{\text{anc}})$ to $\|s\|_{\text{RMS}}$ lifted Task~E by $+28.26\text{ pp}$ to \textbf{$67.88\%$}, ahead of boundary-free Backprop SI ($66.11\%$).
+\end{workedbox}
+
+\subsection{Rule 4: Local Predictive Settling and the Efference-Copy Phasic NE Reset}
+
+\textbf{Intuition.} Suppose an agent learns to steer a cursor toward a target, and halfway through the episode its motor wiring silently reverses (pushing left now moves right). Without a surprise reflex, the agent sees it is left of the target, pushes right, slams into the left wall, and stays stuck there forever because it only ever samples one saturated command ($0/20$ recoveries in 2D).
+
+\texttt{EfferenceNEResetController} breaks this lock-in strictly causally (Figure~\ref{fig:ne_fsm}). Before updating, it compares predicted movement $\hat{y}_t$ against observed movement $y_t$, scaled by movement magnitude (efference-copy normalization) with an absolute noise floor ($0.35$) so tiny jitter near zero never causes false alarms. Two consecutive shock steps decay stale readout weights $G_0 \leftarrow 0.55 G_0$ and trigger 22--24 steps of full-range motor re-babbling so the circuit discovers the inverted physics. Meanwhile, tonic gain stays capped at $\text{lr\_mult} \le 1.25$ so passive $5\times$ amplitude shocks never overshoot.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=1.35cm and 2.2cm,
+    state/.style={rectangle, rounded corners=6pt, draw=accentblue, fill=softblue, minimum width=2.7cm, minimum height=0.9cm, align=center, font=\footnotesize\bfseries, line width=0.8pt},
+    resetstate/.style={rectangle, rounded corners=6pt, draw=amberborder, fill=softamber, minimum width=2.9cm, minimum height=0.9cm, align=center, font=\footnotesize\bfseries, line width=0.9pt},
+    startdot/.style={circle, fill=accentblue, inner sep=2.5pt},
+    arrow/.style={-{Stealth[length=2.2mm]}, thick, draw=slateink!85!black},
+    lbl/.style={font=\scriptsize, align=center, fill=white, inner sep=2pt}
+]
+\node[startdot] (start) {};
+\node[state, below=0.85cm of start] (warm) {Warmup};
+\node[state, below=1.15cm of warm, xshift=2.2cm] (assim) {Assimilation};
+\node[state, above=1.55cm of assim, xshift=1.4cm] (streak) {Streak 1};
+\node[resetstate, right=3.2cm of streak, yshift=-0.8cm] (reset) {Phasic Reset};
+
+\draw[arrow] (start) -- node[lbl, right=2pt] {Init EMA} (warm);
+\draw[arrow] (warm.south) |- node[lbl, pos=0.72, below=2pt] {1st obs sets $\bar{S}$} (assim.west);
+\draw[arrow] (assim) edge[loop below, looseness=6, out=250, in=290] node[lbl, below=2pt] {Normal ($\text{lr\_mult} \le 1.25$)\\$\bar{S}_t = 0.92\bar{S}_{t-1} + 0.08 S_t$} (assim);
+\draw[arrow] ([xshift=0.35cm]assim.north) -- node[lbl, right=3pt] {\texttt{allow\_reset} $\land$\\$\rho_t > 2.2 \land S_t > 0.35$} ([xshift=-0.35cm]streak.south);
+\draw[arrow] ([xshift=-0.7cm]streak.south) -- node[lbl, left=3pt] {Next step normal\\(Single glitch ignored)} ([xshift=-0.35cm]assim.north);
+\draw[arrow] (streak.east) -| node[lbl, pos=0.32, above=2pt] {2nd shock step!\\$G_0 \leftarrow 0.55 G_0$\\re-babble $= 22$--$24$} (reset.north);
+\draw[arrow] (reset) edge[loop right, looseness=5, out=20, in=-20] node[lbl, right=2pt] {Motor re-babble\\$u \sim \mathcal{U}(-0.85, 0.85)$\\remaining $-= 1$} (reset);
+\draw[arrow] (reset.south) |- node[lbl, pos=0.75, below=2pt] {remaining $== 0$ (New dynamics learned)} (assim.east);
+\end{tikzpicture}
+\caption{Finite state machine of the causal \texttt{EfferenceNEResetController}, shared identically by \texttt{BioBoidsFinalLearner} and the fair \texttt{Online Backprop + NE Reset} baseline.}
+\label{fig:ne_fsm}
+\end{figure}
+
+\textbf{Exact Formulation.} Before updating weights, compute $\hat{y}_t = h_0 G_0$ and $e_t = y_t - \hat{y}_t$:
+\begin{equation}
+S_t = \frac{\sqrt{\operatorname{mean}(e_t^2) + 10^{-12}}}{\sqrt{\operatorname{mean}(y_t^2) + 10^{-12}} + 0.30}, \qquad \rho_t = \frac{S_t}{\max(0.05,\,\bar{S}_{t-1})}.
+\end{equation}
+If \texttt{allow\_reset\_reflex} is true and both $\rho_t > 2.2$ and $S_t > 0.35$ hold for two consecutive steps, fire the reset ($G_0 \leftarrow 0.55 G_0$, set re-babble counter to $22$ in 1D or $24$ in 2D, raise $\bar{S}_t \leftarrow \max(\bar{S}_{t-1}, 0.75 S_t)$, and set $\text{lr\_mult} = 1.25$). Otherwise reset the streak to $0$ and apply bounded tonic gain $\text{lr\_mult} = \min(1.25,\, 1.0 + 0.15\max(0, \rho_t - 1.2))$ with $\bar{S}_t = 0.92\bar{S}_{t-1} + 0.08 S_t$.
+
+Each predictive layer then runs $K=3$ strictly local settling steps from $h^* \leftarrow h^{(0)}$:
+\begin{equation}
+e_{\text{obs}} = x_{\text{loc}} - h^* G_l, \qquad h^* \leftarrow \tanh\!\Big(h^* + \alpha_s\big(e_{\text{obs}} G_l^\top - \lambda_s h^* - \lambda_{\text{sep}}\operatorname{sep}(h^*)\big)\Big),
+\end{equation}
+followed by local Hebbian updates (norm-clipped at $2.0$):
+\begin{equation}
+\Delta G_l = \frac{1}{B}(h^*)^\top(x_{\text{loc}} - h^* G_l), \qquad \Delta W_l = \frac{1}{B}\operatorname{row\_drive}(h^* - h^{(0)})^\top \psi_l,
+\end{equation}
+\begin{equation}
+G_l \leftarrow G_l + (\text{lr\_mult}\cdot \eta_G)\Delta G_l, \qquad W_l \leftarrow W_l + (\text{lr\_mult}\cdot \eta_W)\Delta W_l.
+\end{equation}
+
+\begin{workedbox}{Step-by-Step Worked Calculation: Jitter Rejection vs.\ Genuine Polarity Flip}
+Assume the controller has converged to $\bar{S}_{t-1} = 0.08$:
+
+\textbf{Case 1 --- Small sensor jitter near zero} ($y_t = 0.10,\; \hat{y}_t = 0.00 \implies e_{\text{RMS}} = 0.10$):
+\begin{align*}
+S_t &= \frac{0.10}{0.10 + 0.30} = 0.25, \qquad \rho_t = \frac{0.25}{0.08} = 3.125 > 2.2.
+\end{align*}
+Even though the ratio $\rho_t$ crosses $2.2$, the absolute floor fails ($S_t = 0.25 < 0.35$), so \textbf{no false reset fires}.
+
+\textbf{Case 2 --- Genuine polarity flip} ($y_t = -0.80,\; \hat{y}_t = +0.80 \implies e_{\text{RMS}} = 1.60$):
+\begin{align*}
+S_t &= \frac{1.60}{0.80 + 0.30} = 1.455 > 0.35, \qquad \rho_t = \frac{1.455}{0.08} = 18.18 > 2.2.
+\end{align*}
+Two consecutive steps cross both gates, triggering the Phasic NE Reset and 22--24 steps of motor re-babbling.
+\end{workedbox}
+
+\subsection{Rule 5: Homeostatic Norm Cap and Anti-Timer Spawning Study}
+After every update, each row independently caps its incoming Euclidean norm:
+\begin{equation}
+W_i \leftarrow W_i \cdot \min\!\left(1.0,\; \frac{W_{\max}}{\max(\|W_i\|_2,\, 10^{-6})}\right).
+\end{equation}
+In \texttt{v6}, I also tested surprise-gated dynamic neuron recruitment (unsilencing dormant neurons only after prior mastery $\text{best\_loss} < 0.65$ followed by 3 consecutive steps of disequilibrium $\mathcal{L}_t > \text{best\_loss} + 0.45$ after cooldown). On Task~G (Figure~\ref{fig:v1_spawn}, right), this produced $0/20$ false-positive spawns on stationary tasks, $0/20$ on unlearnable white noise, and $20/20$ ($1.00 \pm 0.00$) recruits on real shifts. At fixed 96-neuron width, however, quarantining subsets of neurons into separate cohorts scored $60.44\% \pm 0.87\%$ versus $71.28\% \pm 0.46\%$ for distributed consolidation, so \texttt{BioBoidsFinalLearner} defaults to distributed consolidation when width is fixed.
+
+\begin{figure}[H]
+\begin{lstlisting}[language=Python,caption={Complete Mode A and Mode B pseudocode for BioBoidsFinalLearner (zero autograd, zero weight transport).}]
+# --- MODE A: Discrete Perception / Classification / Continual Learning ---
+def local_batch_step(x, score_fn):
+    with torch.no_grad():
+        sigma = babble_std * (0.45 + 0.45 * sqrt(clip(-reward_ema, 0.0, 2.5)))
+        noises = [randn(B, layer.n_rows) * sigma for layer in layers]
+        h_pos, psi_pos = forward_perturbed(x, +noises)
+        h_neg, psi_neg = forward_perturbed(x, -noises)
+        M_DA = score_fn(h_pos) - score_fn(h_neg)          # 1 scalar / sample
+        reward_ema = 0.92 * reward_ema + 0.08 * mean(0.5 * (score_pos + score_neg))
+        for l in range(L):
+            psi_mid = 0.5 * (psi_pos[l] + psi_neg[l])
+            raw_g = ((M_DA * noises[l]).T @ psi_mid) / (2 * sigma**2 * B)
+            coh_pos = (m[l] * raw_g) > 0.0
+            m[l] = beta1 * m[l] + (1 - beta1) * raw_g
+            v[l] = beta2 * v[l] + (1 - beta2) * (raw_g ** 2)
+            m_hat, v_hat = bias_correct(m[l], v[l], step_t)
+            rms = sqrt(v_hat) + eps
+            coh_snr2 = (clip(abs(m_hat / rms), 0, 1) ** 2) * coh_pos
+            step = clip(m_hat / rms, -3, 3) if step_mode == "adam" else norm_clip(raw_g, 2.0)
+            stiff = consol_stiffness * omega[l]
+            gate = 1.0 / (1.0 + stiff)
+            pull = consol_anchor_pull * (stiff / (1.0 + stiff)) * (W[l] - anchor[l])
+            W[l] += lr * (gate * step - pull)
+            omega[l] = min(50.0, omega[l] + consol_rate * coh_snr2)
+            anchor[l] += (0.04 / (1.0 + omega[l])) * (W[l] - anchor[l])
+            layers[l].regulate_weights(weight_norm_cap)
+
+# --- MODE B: Online Embodied Control & Non-Stationary Streams ---
+def online_predictive_step(x, target_next, allow_reset_reflex):
+    with torch.no_grad():
+        pred = predict_local_obs(x)                       # y_hat = h_0 @ G_0
+        lr_mult, fired, in_rebabble = ne_ctrl.step(
+            rms(target_next - pred), rms(target_next), allow_reset_reflex
+        )
+        if fired:
+            G[0] *= 0.55                                  # Soften stale readout
+        run_predictive_settling_step(x, target_next, lr_w=lr*lr_mult, lr_g=pred_lr_gen*lr_mult)
+        return pred, mse(target_next, pred), in_rebabble
+\end{lstlisting}
+\end{figure}
+
+\section{Experimental Protocol, Dead Ends (\texttt{v1}--\texttt{v8b}), and Oracle Disclosures}
+
+Every experiment (\texttt{v1}--\texttt{v8b}) was pre-registered before running test seeds. Hyperparameters were chosen strictly on validation seeds \texttt{[100, 101, 102]}, while all headline results come from one frozen run across $n=20$ independent held-out seeds \texttt{[2000..2019]}, reporting mean $\pm 95\%$ CI, SD, min--max, and $95\%$ Wilson intervals for recovery counts. Small CPU tasks ran deterministically with single-threaded workers; full $60{,}000$/$10{,}000$ Fashion-MNIST (\texttt{v8}) ran on an NVIDIA RTX 3060 GPU ($1441.39\text{ s}$ for all 7 domains $\times$ 20 seeds).
+
+Before running \texttt{v8}, unit-testing the baselines caught a subtle bug in my initial EWC draft: squaring 32-sample mini-batch averaged gradients shrank the Fisher diagonal by roughly $32\times$. Replacing it with the exact analytical per-sample diagonal Fisher over all training samples and classes made EWC a genuine strong baseline ($76.69\%$).
+
+\caveatbox{Explicit Oracle Disclosures}{%
+(1)~\texttt{Backprop EWC} receives an explicit task-boundary oracle at task transitions; neither \texttt{BioBoidsFinal} nor \texttt{Backprop SI}~\cite{zenke2017} receives boundaries or task IDs. (2)~Classification tasks supply per-sample scalar log-likelihood rewards computed from labels (scalar reward supervision, never error vectors). (3)~Embodied control provides target coordinates $g_t$ for action selection, with zero warning when motor polarity flips.
+}
+
+\begin{table}[H]
+\centering
+\caption{Research progression and documented dead ends across nine pre-registered 20-seed studies (\texttt{v1}--\texttt{v8b}).}
+\label{tab:evolution}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lp{4.1cm}p{5.2cm}p{5.5cm}@{}}
+\toprule
+\textbf{Ver.} & \textbf{Mechanism Tested} & \textbf{Verified 20-Seed Result} & \textbf{What Broke / Lesson Learned} \\
+\midrule
+\texttt{v1} & \texttt{Boids-3}, \texttt{Pred-4}, \texttt{Contrast-4}, \texttt{Neuro-4} & \texttt{Neuro-4}: $87.40\%$ XOR, $95.83\%$ Digits & Pure \texttt{Boids-3} failed ($50.17\%$ XOR; $84.61\%$ Digits $<$ untrained $86.94\%$). \\
+\texttt{v2} & Predictive + DA + continuous NE & Solved 1D control; spines essential on Task~D & $4\times$ NE LR surge overshot $5\times$ shock ($0.0835$ vs.\ $0.0275$ without NE). \\
+\texttt{v3} & Per-synapse Adam + decoupled NE reset & XOR $\sim 99.5\%$; Task~D fixed ($0.0298$) & Per-synapse $1/\sqrt{v}$ hurt Depth-4 \texttt{DMCNv2} ($92.43\%$ vs.\ $95.39\%$). \\
+\texttt{v4} & Row-wise RMS + efference surprise & Cut false NE resets & \textbf{Refuted:} row-wise RMS wrecked XOR ($88.70\%$) and Depth-4 ($82.57\%$). \\
+\texttt{v5} & CaMKII gate $c_{ij}^p$ + abs.\ NE floor & $40/40$ combined 1D+2D recoveries & \textbf{Refuted:} CaMKII gate starved F-MNIST ($66.87\%$ vs.\ $79.97\%$ raw). \\
+\texttt{v6} & Layer-RMS floor + dynamic spawning & Task~G: $0/20$ FP, $20/20$ shift; CL $71.28\%$ & \textbf{Refuted:} floor shrank steps $\sim 25\times$ ($61.80\%$ F-MNIST). \\
+\texttt{v7} & Pure CaMKII momentum + \texttt{coh\_norm} & Confirmed \texttt{raw} wins F-MNIST \& Depth-4 & \textbf{Refuted} on XOR ($81.82\%$); \texttt{coh\_norm} over-froze CL ($49.13\%$). \\
+\texttt{v8} & Unified \texttt{BioBoidsFinal} + full 60k F-MNIST & 60k F-MNIST $83.15\%$ (\texttt{DMCN}) / $83.39\%$ (\texttt{Reg}) & \textbf{Refuted} on Task~E ($39.62\%$, unscaled spring); Online BP handicapped at $\text{lr}=0.04$. \\
+\texttt{v8b} & Scale-matched Task~E + LR-tuned Online BP & Task~E \textbf{$67.88\%$} ($>$ SI $66.11\%$); NE cut BP 2D err $58\%$ & \texttt{adam} CL ($57.92\%$) still over-stiff; oracle EWC stayed ahead ($76.69\%$). \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Seven-Domain Empirical Results ($n=20$ Held-Out Seeds)}
+
+\subsection{Variance-Division Dichotomy Across Scales (Tasks A, B, and Full 60k Task F)}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig1_variance_division_dichotomy.pdf}
+\caption{The Variance-Division Dichotomy inside \texttt{BioBoidsFinal} (\texttt{v8}, $n=20$ held-out seeds, mean $\pm 95\%$ CI). \texttt{step\_mode="adam"} dominates dense $6\times$ distractors on Task~A ($+17.85\text{ pp}$), while \texttt{step\_mode="raw"} dominates full 60k/10k Fashion-MNIST ($+12.05\text{ pp}$) and Depth-4 \texttt{DMCNv2} Digits ($+1.96\text{ pp}$).}
+\label{fig:dichotomy}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Tasks A, B, and full official $60{,}000$/$10{,}000$ Fashion-MNIST (Task F), \texttt{v8} ($n=20$ seeds \texttt{2000--2019}).}
+\label{tab:dichotomy}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Task \& Method} & \textbf{Mean $\pm$ 95\% CI} & \textbf{SD} & \textbf{[Min, Max]} & \textbf{Role} \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Task A: 8D Distractor Noisy XOR ($[8, 24, 2]$, $6\times$ Variance Distractors)}} \\
+\texttt{ctrl\_majority} / \texttt{ctrl\_blind} & $49.60 \pm 1.67\%$ / $50.45 \pm 1.66\%$ & $3.80$ / $3.80$ & $[41.5,54.0]$ / $[43.0,58.5]$ & Null controls \\
+\texttt{bioboids\_final\_regular\_raw} & $75.12 \pm 8.33\%$ & $19.00$ & $[47.50, 100.00]$ & Raw mode \\
+\texttt{bioboids\_final\_dmcn\_v2\_raw} & $81.80 \pm 7.22\%$ & $16.48$ & $[49.00, 98.50]$ & Raw mode \\
+\texttt{bioboids\_final\_regular\_adam} & $99.43 \pm 0.42\%$ & $0.95$ & $[96.50, 100.00]$ & Adam mode \\
+\textbf{\texttt{bioboids\_final\_dmcn\_v2\_adam}} & \textbf{$99.65 \pm 0.31\%$} & $0.71$ & $[97.00, 100.00]$ & Best local ($+17.85\text{ pp}$) \\
+\texttt{base\_backprop\_mlp} & $99.95 \pm 0.07\%$ & $0.15$ & $[99.50, 100.00]$ & Supervised ceiling \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Task B: Depth-4 Digits 10-Class ($[64, 64, 48, 32, 10]$)}} \\
+\texttt{ctrl\_majority} / \texttt{ctrl\_blind} & $10.17 \pm 0.06\%$ / $10.07 \pm 0.07\%$ & $0.14$ / $0.15$ & $[10.0,10.3]$ / $[9.7,10.3]$ & Null controls \\
+\texttt{bioboids\_final\_regular\_raw} & $92.17 \pm 0.83\%$ & $1.89$ & $[89.44, 96.11]$ & Raw mode \\
+\texttt{bioboids\_final\_dmcn\_v2\_adam} & $93.39 \pm 0.46\%$ & $1.05$ & $[91.39, 95.56]$ & Adam mode \\
+\texttt{bioboids\_final\_regular\_adam} & $94.79 \pm 0.61\%$ & $1.40$ & $[91.39, 96.67]$ & Best regular \\
+\textbf{\texttt{bioboids\_final\_dmcn\_v2\_raw}} & \textbf{$95.35 \pm 0.50\%$} & $1.15$ & $[93.33, 97.22]$ & Best local ($-1.44\text{ pp}$ vs.\ BP) \\
+\texttt{base\_backprop\_depth4\_mlp} & $96.79 \pm 0.30\%$ & $0.68$ & $[95.56, 97.78]$ & Supervised ceiling \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Task F: Full Official $60{,}000$-Train / $10{,}000$-Test Fashion-MNIST ($[784, 128, 10]$, GPU)}} \\
+\texttt{ctrl\_majority} / \texttt{ctrl\_blind} & $10.00 \pm 0.00\%$ / $10.00 \pm 0.00\%$ & $0.00$ & $[10.00, 10.00]$ & Null controls \\
+\texttt{bioboids\_final\_dmcn\_v2\_adam} & $71.10 \pm 0.56\%$ & $1.28$ & $[68.49, 74.04]$ & Border noise trap \\
+\texttt{ctrl\_untrained\_dmcn\_readout} & $77.71 \pm 0.16\%$ & $0.36$ & $[77.15, 78.34]$ & Frozen random features \\
+\texttt{base\_linear\_delta} & $81.16 \pm 0.08\%$ & $0.19$ & $[80.73, 81.49]$ & Linear baseline \\
+\textbf{\texttt{bioboids\_final\_dmcn\_v2\_raw}} & \textbf{$83.15 \pm 0.11\%$} & $0.25$ & $[82.59, 83.61]$ & $+12.05\text{ pp}$ over adam \\
+\textbf{\texttt{bioboids\_final\_regular\_raw}} & \textbf{$83.39 \pm 0.11\%$} & $0.25$ & $[82.83, 83.79]$ & Best local ($+2.23\text{ pp}$ vs.\ lin.) \\
+\texttt{base\_backprop\_mlp} & $88.81 \pm 0.11\%$ & $0.25$ & $[88.13, 89.12]$ & Supervised ceiling \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\keybox{Key Takeaway --- Substrate-Agnostic Dichotomy}{%
+The exact same unified trainer requires \texttt{step\_mode="adam"} on dense $6\times$ distractors ($+17.85\text{ pp}$ on XOR) and \texttt{step\_mode="raw"} on sparse 784D vision ($+12.05\text{ pp}$ on full 60k Fashion-MNIST). Regular point neurons slightly edge out \texttt{DMCNv2} on static 60k Fashion-MNIST ($83.39\%$ vs.\ $83.15\%$), confirming that \texttt{BioBoidsFinal} works directly on standard point neurons as well as dendritic neurons.
+}
+
+\subsection{Embodied Motor-Inversion Recovery (Tasks C1 \& C2)}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig2_embodied_motor_inversions.pdf}
+\caption{1D Polarity Flip (Task~C1) and 2D $180^\circ$ Motor Inversion (Task~C2), \texttt{v8b} ($n=20$). Adding \texttt{EfferenceNEResetController} to fairly LR-tuned Online Backprop cuts 2D steady error by $58\%$ ($0.784 \to 0.330$), while backprop-free \texttt{BioBoidsFinal + DMCNv2} still recovers $\sim 1.7\times$ faster immediately post-flip ($0.600$ vs.\ $1.036$).}
+\label{fig:embodied}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Embodied 1D and 2D motor inversions vs.\ fairly LR-tuned Online Backprop (\texttt{v8b}, $n=20$).}
+\label{tab:embodied}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Task \& Method} & \textbf{Pre} & \textbf{Imm Post} & \textbf{Steady (Mean $\pm$ CI)} & \textbf{[Min, Max]} & \textbf{Rec.\ (95\% Wilson)} \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{Task C1: 1D Polarity Flip (Recovery $< 0.35$)}} \\
+\texttt{ctrl\_zero} / \texttt{ctrl\_fixed\_p} & $0.852$ / $0.112$ & $0.861$ / $2.190$ & $0.851 \pm 0.020$ / $2.144 \pm 0.012$ & $[0.78,0.92]$ / $[2.13,2.25]$ & $0/20$ $[0.00, 0.16]$ \\
+\texttt{abl\_final\_dmcn\_no\_ne\_reset} & $0.122$ & $1.853$ & $1.747 \pm 0.366$ & $[0.106, 2.263]$ & $4/20$ $[0.08, 0.42]$ \\
+\texttt{bioboids\_final\_regular} & $0.219$ & $0.549$ & $0.210 \pm 0.198$ & $[0.099, 2.133]$ & $19/20$ $[0.76, 0.99]$ \\
+\texttt{base\_online\_bp\_no\_ne} ($\text{lr}=0.01$) & $0.133$ & $0.641$ & $0.158 \pm 0.017$ & $[0.098, 0.258]$ & $20/20$ $[0.84, 1.00]$ \\
+\texttt{base\_online\_bp\_with\_ne} ($\text{lr}=0.005$) & $0.154$ & $0.581$ & $0.174 \pm 0.032$ & $[0.097, 0.408]$ & $19/20$ $[0.76, 0.99]$ \\
+\textbf{\texttt{bioboids\_final\_dmcn\_v2}} & $0.162$ & \textbf{$0.451$} & \textbf{$0.146 \pm 0.026$} & $[0.107, 0.315]$ & \textbf{$20/20$} $[0.84, 1.00]$ \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{Task C2: 2D $180^\circ$ Motor Inversion (Recovery $< 0.45$)}} \\
+\texttt{ctrl\_zero} / \texttt{ctrl\_fixed\_p\_2d} & $0.806$ / $0.072$ & $0.819$ / $2.970$ & $0.815 \pm 0.009$ / $3.168 \pm 0.041$ & $[0.78,0.85]$ / $[3.02,3.30]$ & $0/20$ $[0.00, 0.16]$ \\
+\texttt{abl\_final\_dmcn\_no\_ne\_reset} & $0.188$ & $2.919$ & $3.172 \pm 0.056$ & $[2.753, 3.304]$ & $0/20$ $[0.00, 0.16]$ \\
+\texttt{bioboids\_final\_regular} & $0.208$ & $1.753$ & $1.717 \pm 0.588$ & $[0.165, 3.284]$ & $8/20$ $[0.22, 0.61]$ \\
+\texttt{base\_online\_bp\_2d\_no\_ne} ($\text{lr}=0.01$) & $0.234$ & $1.577$ & $0.784 \pm 0.404$ & $[0.235, 3.123]$ & $15/20$ $[0.53, 0.89]$ \\
+\texttt{base\_online\_bp\_2d\_with\_ne} ($\text{lr}=0.005$) & $0.221$ & $1.036$ & $0.330 \pm 0.197$ & $[0.180, 2.202]$ & $18/20$ $[0.70, 0.97]$ \\
+\textbf{\texttt{bioboids\_final\_dmcn\_v2}} & $0.190$ & \textbf{$0.600$} & \textbf{$0.318 \pm 0.273$} & $[0.166, 2.963]$ & \textbf{$19/20$} $[0.76, 0.99]$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Replay-Free Continual Learning vs.\ Adam, SI, and EWC (Task E)}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig3_continual_learning_vs_si_ewc.pdf}
+\caption{Task~E 96-neuron 3-task Rotated Digits ($0^\circ \to 90^\circ \to 180^\circ$, 0 replay, $n=20$). Scale-matched \texttt{BioBoidsFinal (raw)} reaches $67.88\%$, beating boundary-free Backprop SI ($66.11\%$) and Backprop Adam ($56.48\%$) while trailing boundary-oracle exact-Fisher EWC ($76.69\%$).}
+\label{fig:cl}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Task E continual learning (\texttt{v8} \& \texttt{v8b}, 96 hidden units, 15 epochs/task, 0 replay, $n=20$).}
+\label{tab:cl}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcrrrrr@{}}
+\toprule
+\textbf{Method} & \textbf{Boundary Oracle?} & \textbf{T0 ($0^\circ$)} & \textbf{T1 ($90^\circ$)} & \textbf{T2 ($180^\circ$)} & \textbf{3-Task Avg $\pm$ CI} & \textbf{[Min, Max]} \\
+\midrule
+\texttt{bioboids\_final\_dmcn\_v2\_96} (\texttt{v8}, unscaled) & No & $67.72\%$ & $19.14\%$ & $31.99\%$ & $39.62 \pm 1.09\%$ & $[34.72, 43.33]$ \\
+\texttt{bioboids\_final\_regular\_adam\_96} (\texttt{v8b}) & No & $84.14\%$ & $26.94\%$ & $39.21\%$ & $50.10 \pm 1.06\%$ & $[46.20, 54.72]$ \\
+\texttt{abl\_final\_dmcn\_adam\_no\_consol\_96} & No & $45.04\%$ & $26.47\%$ & $94.19\%$ & $55.24 \pm 1.31\%$ & $[49.91, 63.06]$ \\
+\texttt{base\_backprop\_adam\_cl\_96} (Naive) & No & $47.76\%$ & $25.28\%$ & $96.39\%$ & $56.48 \pm 0.42\%$ & $[55.09, 58.70]$ \\
+\texttt{bioboids\_final\_dmcn\_v2\_adam\_96} (\texttt{v8b}) & No & $88.42\%$ & $40.78\%$ & $44.56\%$ & $57.92 \pm 0.67\%$ & $[55.09, 61.11]$ \\
+\texttt{abl\_final\_dmcn\_raw\_no\_consol\_96} & No & $51.83\%$ & $44.79\%$ & $91.85\%$ & $62.82 \pm 0.84\%$ & $[58.80, 66.02]$ \\
+\texttt{base\_backprop\_si\_cl\_96} (Zenke '17~\cite{zenke2017}) & No & $63.42\%$ & $46.01\%$ & $88.89\%$ & $66.11 \pm 0.71\%$ & $[61.85, 68.43]$ \\
+\textbf{\texttt{bioboids\_final\_dmcn\_v2\_raw\_scaled\_96}} & \textbf{No} & \textbf{$65.42\%$} & \textbf{$54.47\%$} & \textbf{$83.75\%$} & \textbf{$67.88 \pm 0.64\%$} & $[65.37, 70.56]$ \\
+\texttt{base\_backprop\_ewc\_oracle\_96} (Exact Fisher~\cite{kirkpatrick2017}) & \textbf{Yes} & $80.40\%$ & $82.68\%$ & $66.97\%$ & \textbf{$76.69 \pm 0.58\%$} & $[74.44, 79.17]$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Non-Stationary $5\times$ Gain Shock (Task D) and Discovery Boundaries (\texttt{v1}, \texttt{v6})}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{fig4_nonstationary_shock_nmse.pdf}
+\caption{Task~D $5\times$ gain shock NMSE (\texttt{v2} overshoot vs.\ \texttt{v8} decoupled NE, $n=20$). Capping tonic NE at $1.25\times$ achieves the lowest immediate post-shock NMSE ($0.0298 \pm 0.0062$), ahead of Online AR(8) RLS ($0.0520$), while AR(8) RLS wins steady-state linear tracking ($0.0077$).}
+\label{fig:shock}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Task D non-stationary $5\times$ gain shock forecasting NMSE (\texttt{v2} and \texttt{v8}, $n=20$ seeds).}
+\label{tab:shock}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Method} & \textbf{Pre-Shock NMSE} & \textbf{Immediate Post ($t=305..360$)} & \textbf{Steady Post ($t=360..600$)} \\
+\midrule
+\texttt{ctrl\_persistence} (predict $y_t$) & $0.1498$ & $0.0784 \pm 0.0017$ & $0.0764 \pm 0.0009$ \\
+\texttt{bioboids\_final\_regular} & $0.1673$ & $0.1405 \pm 0.0078$ & $0.1387 \pm 0.0035$ \\
+\texttt{v2\_hybrid5\_dmcn\_v2} (Uncapped $4\times$ LR) & $0.1180$ & $0.0835 \pm 0.0370$ & $0.0251 \pm 0.0017$ \\
+\texttt{base\_online\_ar8\_rls} (Online RLS) & $0.0957$ & $0.0520 \pm 0.0348$ & \textbf{$0.0077 \pm 0.0003$} \\
+\textbf{\texttt{bioboids\_final\_dmcn\_v2}} (Cap $1.25\times$) & $0.1211$ & \textbf{$0.0298 \pm 0.0062$} & \textbf{$0.0233 \pm 0.0014$} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig5_boids_v1_and_spawning.pdf}
+\caption{Left: \texttt{v1} proof that pure unsupervised \texttt{Boids-3} fails task-directed credit assignment. Right: \texttt{v6} Task~G anti-timer dynamic spawning ($0/20$ stationary FP, $0/20$ white-noise FP, $20/20$ real shift recruits).}
+\label{fig:v1_spawn}
+\end{figure}
+
+\section{Falsifier Ledger, Efficiency Trade-Offs, and Honest Limitations}
+
+\begin{table}[H]
+\centering
+\caption{Summary of pre-registered falsifiers across \texttt{v1}, \texttt{v6}, \texttt{v8}, and \texttt{v8b} ($n=20$ held-out seeds).}
+\label{tab:falsifiers}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}p{5.5cm}lp{5.0cm}p{3.4cm}@{}}
+\toprule
+\textbf{Hypothesis / Claim} & \textbf{Exp.} & \textbf{Measured Result ($n=20$)} & \textbf{Verdict} \\
+\midrule
+Pure \texttt{Boids-3} fails under distractors & \texttt{v1} & $50.17\%$ XOR; $84.61\%$ Digits ($<$ untr.\ $86.94\%$) & Confirmed \\
+Unified trainer shows Variance-Division Dichotomy & \texttt{v8} & XOR $99.65\%$ vs.\ $81.80\%$; 60k F-MNIST $83.15\%$ vs.\ $71.10\%$; Depth-4 $95.35\%$ & \textbf{\texttt{P-H1} PASS} \\
+Decoupled tonic NE preserves Task~D shock NMSE & \texttt{v8} & Imm $0.0298 \pm 0.0062$, steady $0.0233 \pm 0.0014$ & \textbf{\texttt{P-H4} PASS} \\
+\texttt{BioBoidsFinal + DMCNv2} beats LR-tuned Online BP + NE on C1 \& C2 & \texttt{v8b} & C1: $20/20$ ($0.146$) vs.\ $19/20$ ($0.174$); C2: $19/20$ (imm $0.600$, steady $0.318$) vs.\ $18/20$ ($1.036, 0.330$) & \textbf{\texttt{V8B-H3} PASS} (\texttt{v8} \texttt{P-H2} failed C2 mean $<0.25$) \\
+Scale-matched \texttt{raw} $\text{SNR}^2$ beats boundary-free SI & \texttt{v8b} & $67.88\%$ vs.\ no-consol $62.82\%$, Adam $56.48\%$, SI $66.11\%$ (EWC $76.69\%$) & \textbf{\texttt{V8B-H2} PASS} (\texttt{v8} \texttt{P-H3} \& \texttt{V8B-H1} FAILED) \\
+Mastery + disequilibrium spawning avoids false positives & \texttt{v6} & $0/20$ stationary FP, $0/20$ white-noise FP, $20/20$ shift recruits & Passed Task~G \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Efficiency trade-offs vs.\ backpropagation:} Epoch and sample budgets were matched rather than profiling GPU wall-clock runtime or peak VRAM. Structurally, Mode~A uses two \texttt{@torch.no\_grad()} forward passes plus one local outer product per layer (zero activation tape, zero reverse weight-transport wiring), while synapse state memory is $5\times$ weights (matching Adam + SI/EWC, with zero replay buffer). On wide 784D vision ($404\text{k}$ parameters), single-scalar perturbation has higher gradient-estimation variance per batch than vector backprop ($83.39\%$ vs.\ $88.81\%$); on online 2D motor inversions, \texttt{BioBoidsFinal + DMCNv2} recovers roughly $1.7\times$ faster immediately post-flip.
+
+\textbf{Honest limitations:} (1)~A $5.4$--$5.7\text{ pp}$ gap remains on full 60k Fashion-MNIST due to single-scalar $O(1/\sqrt{P})$ variance scaling; (2)~consolidation springs require step-scale matching (automatic RMS-scaled pull is left for future work); (3)~boundary-free local consolidation ($67.88\%$) still trails boundary-oracle exact-Fisher EWC ($76.69\%$); (4)~one outlier seed ($2.963$) on Task~C2 caused steady-state CIs ($0.318 \pm 0.273$) to overlap LR-tuned Online Backprop + NE Reset ($0.330 \pm 0.197$) and strictly failed \texttt{v8}'s $<0.25$ mean bar; and (5)~CNNs, high-DOF robotics, and language scales remain untested.
+
+\section{Conclusion}
+
+Pure 3-rule unsupervised Boids flocking cannot solve task-directed learning. Pairing it with four concrete local mechanisms inside one unified trainer (\texttt{BioBoidsFinalLearner})---antithetic babbling with single-scalar Dopamine broadcast, decoupled variance normalization (\texttt{raw} vs.\ \texttt{adam}), scale-matched $\text{SNR}^2$ mushroom-spine consolidation, and local predictive settling with an absolute-floored efference-copy Noradrenaline reset---achieves verified, 20-seed performance across seven domains without a single \texttt{.backward()} call. Equally important, keeping and analyzing the failures exposed two general rules of local plasticity (the Variance-Division Dichotomy and the Consolidation Step-Scale Matching Law) and produced a standalone \texttt{EfferenceNEResetController} that measurably improves online backpropagation controllers as well.
+
+\textbf{Code and Data Availability:} All source code, unit tests, pre-registrations, figure scripts, and 20-seed result logs are publicly available at \url{https://github.com/shiva2321/Biological-Machanical-Nuron}.
+
+\begin{thebibliography}{99}
+\small
+\bibitem{beggs2003} Beggs, J.\ M., \& Plenz, D.\ (2003). Neuronal avalanches in neocortical circuits. \textit{The Journal of Neuroscience}, 23(35), 11167--11177.
+\bibitem{bienenstock1982} Bienenstock, E.\ L., Cooper, L.\ N., \& Munro, P.\ W.\ (1982). Theory for the development of neuron selectivity: orientation specificity and binocular interaction in visual cortex. \textit{The Journal of Neuroscience}, 2(1), 32--48.
+\bibitem{chollet2019} Chollet, F.\ (2019). On the measure of intelligence. \textit{arXiv preprint arXiv:1911.01547}.
+\bibitem{cogitate2025} Cogitate Consortium, Ferrante, O., Gorska-Klimowska, U., Henin, S., et al.\ (2025). Adversarial testing of global neuronal workspace and integrated information theories of consciousness. \textit{Nature}, 642(8066), 133--142.
+\bibitem{friston2010} Friston, K.\ (2010). The free-energy principle: a unified brain theory? \textit{Nature Reviews Neuroscience}, 11(2), 127--138.
+\bibitem{gerstner2018} Gerstner, W., Lehmann, M., Liakoni, V., Corneil, D., \& Brea, J.\ (2018). Eligibility traces and plasticity on behavioral time scales: experimental support of neoHebbian three-factor learning rules. \textit{Frontiers in Neural Circuits}, 12, Article 53.
+\bibitem{gidon2020} Gidon, A., Zolnik, T.\ A., Fidzinski, P., et al.\ (2020). Dendritic action potentials and computation in human layer 2/3 cortical neurons. \textit{Science}, 367(6473), 83--87.
+\bibitem{harnad1990} Harnad, S.\ (1990). The symbol grounding problem. \textit{Physica D: Nonlinear Phenomena}, 42(1--3), 335--346.
+\bibitem{hinton2022} Hinton, G.\ (2022). The Forward-Forward algorithm: some preliminary investigations. \textit{arXiv preprint arXiv:2212.13345}.
+\bibitem{journe2023} Journ\'e, A., Rodriguez, H.\ G., Guo, Q., \& Moraitis, T.\ (2023). Hebbian deep learning without feedback (\texttt{SoftHebb}). \textit{International Conference on Learning Representations (ICLR 2023)}. arXiv:2209.11883.
+\bibitem{kirkpatrick2017} Kirkpatrick, J., Pascanu, R., Rabinowitz, N., et al.\ (2017). Overcoming catastrophic forgetting in neural networks. \textit{Proceedings of the National Academy of Sciences (PNAS)}, 114(13), 3521--3526.
+\bibitem{krotov2019} Krotov, D., \& Hopfield, J.\ J.\ (2019). Unsupervised learning by competing hidden units. \textit{Proceedings of the National Academy of Sciences (PNAS)}, 116(16), 7723--7731.
+\bibitem{larkum2013} Larkum, M.\ (2013). A cellular mechanism for cortical associations: an organizing principle for the cerebral cortex. \textit{Trends in Neurosciences}, 36(3), 141--151.
+\bibitem{rao1999} Rao, R.\ P.\ N., \& Ballard, D.\ H.\ (1999). Predictive coding in the visual cortex: a functional interpretation of some extra-classical receptive-field effects. \textit{Nature Neuroscience}, 2(1), 79--87.
+\bibitem{reynolds1987} Reynolds, C.\ W.\ (1987). Flocks, herds, and schools: a distributed behavioral model. \textit{ACM SIGGRAPH Computer Graphics}, 21(4), 25--34.
+\bibitem{sacramento2018} Sacramento, J., Ponte Costa, R., Bengio, Y., \& Senn, W.\ (2018). Dendritic cortical microcircuits approximate the backpropagation algorithm. \textit{Advances in Neural Information Processing Systems (NeurIPS)}, 31, 8721--8732.
+\bibitem{schultz1997} Schultz, W., Dayan, P., \& Montague, P.\ R.\ (1997). A neural substrate of prediction and reward. \textit{Science}, 275(5306), 1593--1599.
+\bibitem{song2024} Song, Y., Millidge, B., Salvatori, T., Lukasiewicz, T., Xu, Z., \& Bogacz, R.\ (2024). Inferring neural activity before plasticity as a foundation for learning beyond backpropagation. \textit{Nature Neuroscience}, 27, 348--358.
+\bibitem{turrigiano1998} Turrigiano, G.\ G., Leslie, K.\ R., Desai, N.\ S., Rutherford, L.\ C., \& Nelson, S.\ B.\ (1998). Activity-dependent scaling of quantal amplitude in neocortical neurons. \textit{Nature}, 391, 892--896.
+\bibitem{zenke2017} Zenke, F., Poole, B., \& Ganguli, S.\ (2017). Continual learning through synaptic intelligence. \textit{Proceedings of the 34th International Conference on Machine Learning (ICML 2017)}, PMLR 70, 3987--3995.
+\end{thebibliography}
+
+\end{document}

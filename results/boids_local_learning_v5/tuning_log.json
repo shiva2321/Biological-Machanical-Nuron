@@ -1,0 +1,195 @@
+{
+  "tuning_seeds": [
+    100,
+    101,
+    102
+  ],
+  "trials": [
+    {
+      "task": "taskA",
+      "lr": 0.025,
+      "power": 0.5,
+      "val_dmcn_acc": 99.6666669845581
+    },
+    {
+      "task": "taskA",
+      "lr": 0.04,
+      "power": 1.0,
+      "val_dmcn_acc": 99.83333349227905
+    },
+    {
+      "task": "taskA",
+      "lr": 0.06,
+      "power": 1.0,
+      "val_dmcn_acc": 99.33333396911621
+    },
+    {
+      "task": "taskB",
+      "lr": 0.012,
+      "power": 0.5,
+      "val_dmcn_acc": 88.24074268341064
+    },
+    {
+      "task": "taskB",
+      "lr": 0.02,
+      "power": 1.0,
+      "val_dmcn_acc": 87.9629631837209
+    },
+    {
+      "task": "taskB",
+      "lr": 0.035,
+      "power": 1.0,
+      "val_dmcn_acc": 78.61111362775166
+    },
+    {
+      "task": "taskB",
+      "lr": 0.05,
+      "power": 1.5,
+      "val_dmcn_acc": 78.9814829826355
+    },
+    {
+      "task": "taskC1",
+      "min_abs": 0.3,
+      "rebabble": 18,
+      "val_pre_plus_post": 0.3077429709760349
+    },
+    {
+      "task": "taskC1",
+      "min_abs": 0.35,
+      "rebabble": 18,
+      "val_pre_plus_post": 0.22515447411344128
+    },
+    {
+      "task": "taskC1",
+      "min_abs": 0.4,
+      "rebabble": 18,
+      "val_pre_plus_post": 0.22515447411344128
+    },
+    {
+      "task": "taskC1",
+      "min_abs": 0.35,
+      "rebabble": 22,
+      "val_pre_plus_post": 0.21928469927851527
+    },
+    {
+      "task": "taskE",
+      "lr": 0.025,
+      "power": 0.5,
+      "stiffness": 10.0,
+      "val_score": 77.3919744624032
+    },
+    {
+      "task": "taskE",
+      "lr": 0.04,
+      "power": 1.0,
+      "stiffness": 15.0,
+      "val_score": 74.53703714741602
+    },
+    {
+      "task": "taskE",
+      "lr": 0.04,
+      "power": 1.0,
+      "stiffness": 25.0,
+      "val_score": 70.20061827368205
+    },
+    {
+      "task": "taskF_fmnist",
+      "lr": 0.01,
+      "power": 0.5,
+      "val_dmcn_acc": 67.18333760897319
+    },
+    {
+      "task": "taskF_fmnist",
+      "lr": 0.02,
+      "power": 1.0,
+      "val_dmcn_acc": 64.68333601951599
+    },
+    {
+      "task": "taskF_fmnist",
+      "lr": 0.035,
+      "power": 1.0,
+      "val_dmcn_acc": 61.36666933695475
+    },
+    {
+      "task": "taskF_fmnist",
+      "lr": 0.05,
+      "power": 1.5,
+      "val_dmcn_acc": 57.60000149408976
+    }
+  ],
+  "selected_hparams": {
+    "taskA_lr": 0.04,
+    "taskA_power": 1.0,
+    "taskB_lr": 0.012,
+    "taskB_power": 0.5,
+    "taskC1_lr": 0.06,
+    "taskC1_min_abs": 0.35,
+    "taskC1_rebabble": 22,
+    "taskC2_lr": 0.06,
+    "taskC2_rebabble": 24,
+    "taskE_lr": 0.025,
+    "taskE_power": 0.5,
+    "taskE_stiffness": 10.0,
+    "taskE_pull": 0.08,
+    "taskF_lr": 0.01,
+    "taskF_power": 0.5,
+    "taskF_sigma": 0.15
+  },
+  "_meta": {
+    "exp_id": "boids_local_learning_v5",
+    "git_commit": "0209cef84be6e7fc3258b15b759892df460daaf5",
+    "git_dirty": true,
+    "seeds": [
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019
+    ],
+    "config": {
+      "purpose": "validation_tuning",
+      "selected_hparams": {
+        "taskA_lr": 0.04,
+        "taskA_power": 1.0,
+        "taskB_lr": 0.012,
+        "taskB_power": 0.5,
+        "taskC1_lr": 0.06,
+        "taskC1_min_abs": 0.35,
+        "taskC1_rebabble": 22,
+        "taskC2_lr": 0.06,
+        "taskC2_rebabble": 24,
+        "taskE_lr": 0.025,
+        "taskE_power": 0.5,
+        "taskE_stiffness": 10.0,
+        "taskE_pull": 0.08,
+        "taskF_lr": 0.01,
+        "taskF_power": 0.5,
+        "taskF_sigma": 0.15
+      },
+      "fmnist_device": "cuda"
+    },
+    "command": "rpn/benchmarks/boids_local_learning_v5_benchmark.py --mode both --workers 6",
+    "timestamp_utc": "2026-11-29T19:45:57+00:00",
+    "python": "3.12.10",
+    "tuning_seeds": [
+      100,
+      101,
+      102
+    ]
+  }
+}

@@ -1,0 +1,570 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=0.9in,top=0.95in,bottom=0.95in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures_v2/}}
+
+\definecolor{accentblue}{HTML}{0F4C81}
+\definecolor{slateink}{HTML}{334155}
+\definecolor{softblue}{HTML}{EFF6FF}
+\definecolor{softamber}{HTML}{FFFBEB}
+\definecolor{softgreen}{HTML}{ECFDF5}
+\definecolor{softgray}{HTML}{F8FAFC}
+\definecolor{bordergray}{HTML}{94A3B8}
+\definecolor{amberborder}{HTML}{D97706}
+\definecolor{greenborder}{HTML}{059669}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=accentblue,
+    citecolor=accentblue,
+    urlcolor=accentblue,
+    pdftitle={DMCN and PDNC (v1--v2): A Unified Stateful Dendritic Neuron Architecture and Backpropagation-Free Local Learning Framework},
+    pdfauthor={Shivam Prajapati}
+}
+
+\newtheorem{proposition}{Proposition}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    backgroundcolor=\color{softgray},
+    frame=single,
+    rulecolor=\color{bordergray},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    xleftmargin=0.6em,
+    xrightmargin=0.6em,
+    aboveskip=0.8em,
+    belowskip=0.8em
+}
+
+% Clean, zero-overflow academic callout boxes (100% align*-safe via lrbox environment)
+\newsavebox{\calloutsavebox}
+\newcommand{\keybox}[2]{%
+\par\vspace{0.45em}\noindent%
+\setlength{\fboxsep}{7pt}\setlength{\fboxrule}{0.8pt}%
+\fcolorbox{accentblue!65}{softblue}{%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}%
+{\small\bfseries\color{accentblue}#1}\par\vspace{0.25em}{\small #2}%
+\end{minipage}}\par\vspace{0.45em}%
+}
+
+\newenvironment{workedbox}[1]{%
+\def\callouttitle{#1}%
+\setlength{\fboxsep}{7pt}\setlength{\fboxrule}{0.6pt}%
+\begin{lrbox}{\calloutsavebox}%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}%
+{\small\bfseries\color{slateink}\callouttitle}\par\vspace{0.25em}\small%
+}{%
+\end{minipage}\end{lrbox}%
+\par\vspace{0.45em}\noindent%
+\fcolorbox{bordergray}{softgray}{\usebox{\calloutsavebox}}\par\vspace{0.45em}%
+}
+
+\newcommand{\caveatbox}[2]{%
+\par\vspace{0.45em}\noindent%
+\setlength{\fboxsep}{7pt}\setlength{\fboxrule}{0.8pt}%
+\fcolorbox{amberborder!75}{softamber}{%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}%
+{\small\bfseries\color{amberborder!85!black}#1}\par\vspace{0.25em}{\small #2}%
+\end{minipage}}\par\vspace{0.45em}%
+}
+
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+\emergencystretch=2.0em
+\setlist[itemize]{nosep,leftmargin=1.4em,itemsep=0.35em}
+\setlist[enumerate]{nosep,leftmargin=1.5em,itemsep=0.35em}
+
+\pagestyle{myheadings}
+\markright{\small\itshape Preprint --- DMCN \& PDNC v1--v2 (Companion Paper I)}
+
+\title{\vspace{-0.8em}\Large\bfseries DMCN and PDNC (v1--v2): A Unified Stateful Dendritic Neuron Architecture and Backpropagation-Free Local Learning Framework}
+
+\author{Shivam Prajapati \\[0.3em]
+\small Independent Researcher, Surat, Gujarat, India \\
+\small B.Sc.\ in Computer Science, University of Prince Edward Island, Canada \\[0.3em]
+\small Code \& Data (\texttt{v2} default branch): \url{https://github.com/shiva2321/Biological-Machanical-Nuron} \\[0.15em]
+\small\textit{Preprint --- Companion Paper I (Dendritic Neuron Architecture Track)}}
+\date{}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+\noindent Almost all modern artificial neural networks still run on stateless point neurons, $y = \phi(Wx + b)$, trained end-to-end by global backpropagation. That design scales well for offline pretraining, and I do not claim to replace backpropagation on frontier vision or language models. Instead, this paper focuses on the online regime where stateless point neurons routinely fail: real-time sensory streams with blank distractor delays, sudden $50\times$--$100\times$ sensor gain jumps, sequential class-incremental shifts with zero replay buffers and zero task labels, and raw-pixel reinforcement learning without reverse weight transport.
+
+To separate neuron design from credit assignment, I split the work into two linked contributions and evaluate both under pre-registered, frozen single-pass protocols across $n=20$ held-out random seeds (\texttt{2000--2019}) with matched baselines and mandatory null controls:
+\textbf{(1)~DMCN / DMCNv2} (\textit{Dendritic Multiplexed Cascade Neuron}) is a unified stateful multi-compartment neuron architecture combining causal divisive gain control with a single gated log-energy channel, complex damped oscillatory spine memory traces in constant $O(K d_{\text{in}})$ state, paired active dendritic branches (\texttt{tanh} + human cortical \texttt{dCaAP} non-monotonicity + multiplicative coincidence), and divisive lateral competition.
+\textbf{(2)~PDNC / PDNCv2} (\textit{Prospective Dendritic Natural-Credit}) is a strictly local, backpropagation-free and weight-transport-free training framework (\texttt{requires\_grad=False}, zero \texttt{.backward()}) combining antithetic Weight Mirroring and symmetric Kolen--Pollack feedback alignment over disjoint feedback wires $B_{\text{fb}}$, two-pass prospective settling, Block-Diagonal Orthogonal Weight Modification (OWM) with null-space-only weight decay, Checkpointed Gram--Cholesky readouts, and constant-memory $\text{TD}(\lambda)$ eligibility traces.
+
+Across 20-seed evaluations: (i)~fixing unprojected decay and pre-projection coordinate scaling in \texttt{v2} (Milestone~M1) lifted boundary-free plastic-L1 \texttt{Split-FashionMNIST} ($d=256$, 1~pass, 0~replay) from $67.12\%$ (\texttt{v1}) to \textbf{$80.54\% \pm 0.18\%$} ($+60.60\text{ pp}$ over \texttt{-OWM}, matching frozen-L1 $80.84\%$); (ii)~removing hardcoded $4\times 4$ spatial patch masks, fixing readout double-conditioning, and initializing Actor/Critic heads near zero (Milestone~M2) lifted coordinate-free $16\times 16$ Pixel Pong RL from $64.70\%$ ($\text{SD}=12.72\%$) to \textbf{$81.40\% \pm 3.42\%$} standard ($\text{SD}=7.80\%$) and \textbf{$82.05\% \pm 3.28\%$} under random pixel permutation ($\cos(B_{\text{fb}}, J^\top) = 0.9996$); and (iii)~one single frozen \texttt{UnifiedDMCNv2Config} (Phase~3 Gauntlet) simultaneously achieved $85.85\% \pm 0.07\%$ on $50\times$-shock delayed \texttt{Split-MNIST}, $66.18\% \pm 0.07\%$ on 10-task RGB \texttt{Split-CIFAR-100}, $0.0732 \pm 0.0065$ NMSE on $100\times$ gain shocks, $100.00\%$ on 4-step delayed cues, $87.00\% \pm 4.04\%$ ($85.50\%$ permuted) on Pixel Pong, and $94.61\% \pm 0.62\%$ on Depth-3 24D Noisy XOR---while honestly missing 2 of 6 strict pre-registered thresholds (\texttt{Rule $\times$ Operand} composition at $80.42\% < 85\%$, and 24D XOR \texttt{ShuffleApical} ceiling $81.09\% > 60\%$) and trailing Persistence slightly on chaotic Lorenz ($0.0112$ vs.\ $0.0097$).
+\end{abstract}
+
+\noindent\textbf{Keywords:} dendritic neuron architecture, local plasticity, backpropagation-free learning, replay-free continual learning, causal gain control, resonant spine memory, orthogonal weight modification, Gram--Cholesky, Kolen--Pollack feedback alignment, eligibility traces.
+
+\vspace{0.4em}\hrule\vspace{0.6em}
+
+\section{Why Standard Neurons Fail: Four Broken Assumptions}
+
+Imagine trying to drive a car whose dashboard only shows a single frozen photograph of the road right now, whose speedometer explodes if you switch from miles to kilometers, and whose driver forgets how to brake the moment they learn how to parallel park.
+
+That is essentially what happens when a stateless point neuron $y = \phi(Wx + b)$ is deployed in real-time, non-stationary sensory streams. Table~\ref{tab:broken} summarizes the four structural assumptions that break down.
+
+\begin{table}[H]
+\centering
+\caption{Four failure modes of stateless point neurons in online, non-stationary streams.}
+\label{tab:broken}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}p{2.9cm}p{4.9cm}p{6.5cm}@{}}
+\toprule
+\textbf{Failure Mode} & \textbf{Everyday Analogy} & \textbf{Mathematical Root Cause in Standard AI} \\
+\midrule
+1. Amplitude fragility & Walking from a dark room into midday sun without pupils adjusting---everything washes out to white. & Multiplying unnormalized $x_t$ by fixed $W$ pushes $Wx_t$ deep into $\tanh$/sigmoid saturation whenever sensor gain jumps $50\times$--$100\times$. Future statistics are unknown online. \\
+2. Temporal amnesia & Watching a tennis match one disconnected snapshot at a time---you cannot tell which way the ball is moving. & $y_t = \phi(Wx_t + b)$ is memoryless. Frame buffers scale RAM with history $T$, while standard RNNs suffer severe forgetting across sequential tasks. \\
+3. Catastrophic overwriting & Writing every new phone number directly on top of the old one on the same line of a chalkboard. & Gradient descent updates shared weights $W$ along whatever direction reduces today's loss, erasing earlier tasks unless old data is replayed. \\
+4. Non-local weight transport & An orchestra where the conductor must read the exact tension of every violin string before guiding the cellist. & Backpropagation computes $\delta_\ell = (W_{\ell+1}^\top \delta_{\ell+1}) \odot \phi'(u_\ell)$, requiring feedback wires to know the exact transpose $W_{\ell+1}^\top$ of separate forward synapses. \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Clarifying architecture vs.\ learning algorithm.} Throughout this series, I separate the two cleanly:
+\begin{itemize}
+    \item \textbf{\texttt{DMCN} / \texttt{DMCNv2} (Architecture):} What sits inside each neuron and layer---causal gain control, complex oscillatory spines, paired active \texttt{dCaAP} + multiplicative branches, lateral competition, and block precision/Gram buffers.
+    \item \textbf{\texttt{PDNC} / \texttt{PDNCv2} (Learning Algorithm):} How multi-layer weights and feedback wires update without \texttt{.backward()}---antithetic Weight Mirroring, symmetric Kolen--Pollack feedback updates, two-pass prospective settling, Burst-Gated Oja, Block-OWM with null-space-only decay, and $\text{TD}(\lambda)$ eligibility traces.
+\end{itemize}
+Companion Paper~II (\textit{BioBoids}, hosted in the same GitHub repository) studies a complementary single-scalar neuromodulated learning algorithm tested across both regular point neurons and \texttt{DMCNv2}.
+
+\section{Biological Foundations and Why \texttt{v1} Needed Unification}
+
+Biology serves here as design inspiration rather than proof of correctness; every mechanism is tested by ablation and null controls. Five principles shaped \texttt{DMCNv2} and \texttt{PDNCv2}:
+\begin{enumerate}
+    \item \textbf{Multi-compartment active dendrites}~\cite{poirazi2003,larkum2013,gidon2020}: Real pyramidal neurons compute local nonlinear plateaus on basal branches and non-monotonic \texttt{dCaAP} tuning in human L2/3 dendrites, allowing single-cell XOR.
+    \item \textbf{Causal divisive gain control and homeostasis}~\cite{carandini2012,turrigiano1998}: Biological sensory circuits divide responses by local pooled energy strictly from past and current activity, preserving contrast across orders of magnitude.
+    \item \textbf{Continuous-time oscillatory state-space memory}~\cite{voelker2019,orvieto2023}: Damped complex resonators convert elapsed time into phase rotation in constant $O(K d_{\text{in}})$ memory.
+    \item \textbf{Two-compartment credit without weight transport}~\cite{kolen1994,lillicrap2016,akrout2019,sacramento2018,song2024}: Separate feedback wires align locally via endpoint updates or zero-mean probes (\textit{Weight Mirrors}), and hidden activities settle toward apical targets (\textit{Prospective Configuration}) before upper weights commit.
+    \item \textbf{Three-factor eligibility and orthogonal subspace consolidation}~\cite{gerstner2018,benna2016,zeng2019,zhuang2022,mcdonnell2023}: Fading eligibility traces bridge delayed rewards, while orthogonal precision matrices (OWM, Woodbury, and Gram--Cholesky) steer new updates away from previously used subspaces.
+\end{enumerate}
+
+Auditing the initial \texttt{v1} implementation exposed five structural fractures that drove the unification into \texttt{v2}: (1)~four separate task-specific layer classes (including four duplicated sub-networks for chaotic vs.\ gain-shock regimes); (2)~an algebraic bug in \texttt{v1} plastic continual learning, where unprojected global weight decay and pre-projection elementwise RMS broke the orthogonal null-space guarantee $\Delta W_1 x_{\text{old}} \approx 0$ on compact \texttt{Split-FashionMNIST} ($67.12\%$ vs.\ $80.72\%$ frozen); (3)~a refuted unsupervised Motion-Oja vision rule that dropped Pixel Pong from $45.30\%$ to $39.05\%$ by locking onto bright static paddles; (4)~a hardcoded $4\times 4$ 2D spatial patch mask in \texttt{v1} Pixel Pong that failed on permuted inputs; and (5)~high RL variance ($\text{SD} = 10.69\%$--$12.72\%$) caused by double-conditioned readouts and large initial Critic weights.
+
+\section{The \texttt{DMCNv2} Neuron Architecture}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_v2_0_architecture.pdf}
+\caption{Unified \texttt{DMCNv2} / \texttt{PDNCv2} circuit. \textbf{Panel~A:} Causal volume knob + gated scale meter, transient and complex oscillatory spines, paired active branches (\texttt{tanh} + \texttt{dCaAP} + multiplicative coincidence), and divisive lateral competition. \textbf{Panel~B:} Local \texttt{PDNCv2} updates without \texttt{.backward()} using Weight-Mirrored reciprocal wires $B_{\text{fb}}$, two-pass prospective settling, Block-OWM with null-space-only decay, and $O(1)$ $\text{TD}(\lambda)$ traces.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Stage 1: Causal Volume Knob and Gated Scale Meter}
+\textbf{Intuition.} Suppose you are listening to someone who suddenly whispers $10\times$ softer or shouts $10\times$ louder. Your brain adjusts the volume using only what you have heard up to this exact millisecond---it cannot peek into the future. At the same time, you do not want to throw away *knowing* whether the signal is loud or soft if loudness actually helps predict physics.
+
+\textbf{Exact Math.} Given incoming input $x_t \in \mathbb{R}^{d_{\text{in}}}$, instantaneous mean squared energy is $q_t = \frac{1}{d_{\text{in}}}\sum_{j=1}^{d_{\text{in}}} x_{t,j}^2$. A fast-attack, slow-release causal envelope ($\alpha_{\text{rms}} = 0.02$) updates as:
+\begin{equation}
+e_0 = q_0, \qquad e_t = \max\!\big((1 - \alpha_{\text{rms}})\,e_{t-1},\; q_t\big) \quad (t \ge 1).
+\end{equation}
+(For unordered i.i.d.\ mini-batches, $e_t = q_t$ per sample so samples never leak into one another.) The layer outputs a shock-invariant normalized vector and one gated log-energy scalar:
+\begin{align}
+\tilde{x}_t &= \operatorname{clip}\!\left(\frac{x_t}{\sqrt{e_t + \epsilon_{\text{rms}}}},\,-8,\,8\right), \qquad
+s_{\text{raw}}(t) = \tanh\!\left(\frac{1}{2}\log(e_t + \epsilon_{\text{rms}})\right), \\
+s_{\text{feat}}(t) &= \sigma(\text{scale\_gate\_logit})\, s_{\text{raw}}(t).
+\end{align}
+
+\begin{proposition}[Exact Positive Gain-Shock Invariance]
+For any input stream $x_{0:T}$ and positive multiplier $g > 0$ ($x'_t = g x_t$), $e_t(gx) = g^2 e_t(x)$ for all $t \ge 0$. Whenever $g^2 e_t(x) \gg \epsilon_{\text{rms}}$, $\tilde{x}'_t = \tilde{x}_t$ identically at every step $t \ge 0$ using strictly causal information.
+\end{proposition}
+\begin{proof}
+Base case $e_0(gx) = \frac{1}{d_{\text{in}}}\|g x_0\|_2^2 = g^2 e_0(x)$. By induction, $\max((1-\alpha_{\text{rms}})g^2 e_{t-1}, g^2 q_t) = g^2 e_t(x)$. Dividing $g x_t$ by $\sqrt{g^2 e_t(x) + \epsilon_{\text{rms}}}$ cancels $g$ identically.
+\end{proof}
+One local update on \texttt{scale\_gate\_logit} replaces \texttt{v1}'s four duplicated sub-networks:
+\begin{equation}
+\Delta\,\text{scale\_gate\_logit} = \eta_{\text{scale}} \cdot \operatorname{clip}\!\Big(\mathbb{E}\big[(\delta_{\text{branch}}\cdot w_{\text{scale}}) \odot s_{\text{raw}}\big]\,g_{\text{scale}}(1 - g_{\text{scale}}),\,-1,\,1\Big).
+\end{equation}
+
+\subsection{Stage 2: Motion Detector and Ringing Complex Oscillatory Spines}
+\textbf{Intuition.} Imagine tapping a row of $K$ metal tuning forks every time a frame arrives. Each fork rings at a different pitch ($\omega_k$) and fades at a different speed ($\tau_k$). If a clue arrives at $t=0$ and the next four frames are blank noise, the forks are still vibrating and rotating in phase at $t=4$---telling the neuron both *what* arrived and *how many ticks ago* it arrived without storing past frames.
+
+\textbf{Exact Math.} Alongside a causal fast transient ($\tau_{\text{tr}} = 2.0$, $\alpha_{\text{tr}} = 1 - \exp(-\Delta t/\tau_{\text{tr}})$):
+\begin{equation}
+\Delta \tilde{x}_0 = 0, \qquad \Delta \tilde{x}_t = \tilde{x}_t - \bar{x}_{t-1}, \qquad \bar{x}_t = (1 - \alpha_{\text{tr}})\bar{x}_{t-1} + \alpha_{\text{tr}}\tilde{x}_t,
+\end{equation}
+$K$ complex Zero-Order-Hold (ZOH) oscillators with log-spaced $\tau_k$, linearly spaced $\omega_k \in [0, 2.2]$, and $r_k = \exp(-\Delta t/\tau_k)$ evolve in constant $O(K d_{\text{in}})$ memory:
+\begin{equation}
+z_k[t] = r_k e^{i\omega_k \Delta t} z_k[t-1] + (1 - r_k)\tilde{x}_t \in \mathbb{C}^{d_{\text{in}}}.
+\end{equation}
+The assembled presynaptic vector is $\psi(t) = [\tilde{x}_t;\, \Delta \tilde{x}_t;\, \operatorname{Re}(z_{0:K-1}[t]);\, \operatorname{Im}(z_{0:K-1}[t]);\, s_{\text{feat}}(t);\, 1] \in \mathbb{R}^{d_\psi}$. Clean linear readout layers bypass conditioning and spines ($\psi(t) = [x_t;\, 1]$), preventing redundant double-normalization of hidden activations.
+
+\subsection{Stage 3: Paired Active Dendrites (\texttt{dCaAP} + Coincidence) and Lateral Competition}
+\textbf{Intuition.} A standard neuron has one mouth eating one smoothie of all inputs. A \texttt{DMCNv2} neuron has paired dendritic arms: each arm has a ``Goldilocks'' (\texttt{dCaAP}) detector that fires strongest at intermediate drive and turns back down under excess excitation (solving XOR inside one compartment), and each pair $(A, B)$ computes $A + B + \gamma_{\text{mul}} A \cdot B$, acting like a biological AND/coincidence lock.
+
+\textbf{Exact Math.} Each unit $i \in \{1,\dots,d_{\text{out}}\}$ owns $B \ge 2$ (even) dendritic branches with drive $u_{i,b} = (W \odot M)_{(i,b),:}\psi(t)$. With $\beta=4.0$, $\vartheta_{\text{on}}=0.4$, $\vartheta_{\text{off}}=1.6$, and mixing $\rho = \text{dcaap\_mix}$:
+\begin{equation}
+\phi_{\text{branch}}(u) = (1-\rho)\tanh(u) + \rho\Big(\sigma\big(\beta(u-\vartheta_{\text{on}})\big) - \sigma\big(\beta(u-\vartheta_{\text{off}})\big)\Big),
+\end{equation}
+\begin{equation}
+d_{i,b} = \phi_{\text{branch}}(u_{i,b}), \quad
+v_i = \sum_{k=0}^{B/2-1}\big(d_{i,2k} + d_{i,2k+1} + \gamma_{\text{mul}}\, d_{i,2k} d_{i,2k+1}\big), \quad
+z_i = \tanh(v_i), \quad
+h_i = \frac{z_i}{\sqrt{L(z)}},
+\end{equation}
+where $L(z) = 1 + \frac{c_{\text{lat}}}{d_{\text{out}}}\sum_j z_j^2$. Given top-down apical drive $a \in \mathbb{R}^{d_{\text{out}}}$, exact local derivatives back to every branch use cached forward values only (zero autograd):
+\begin{align}
+\delta_{\text{soma},i} &= \left(\frac{a_i}{\sqrt{L(z)}} - \frac{c_{\text{lat}}}{d_{\text{out}}}\frac{\langle a, z\rangle}{L(z)^{3/2}} z_i\right)(1 - z_i^2), \\
+\delta_{\text{branch},(i,2k)} &= \delta_{\text{soma},i}\big(1 + \gamma_{\text{mul}} d_{i,2k+1}\big)\phi'_{\text{branch}}(u_{i,2k}).
+\end{align}
+
+\section{The \texttt{PDNCv2} Local Learning Algorithm}
+
+Figure~\ref{fig:pdnc_flow} shows how \texttt{PDNCv2}'s two-pass prospective settling and Block-OWM null-space protection fit together without a single \texttt{.backward()} call.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    box/.style={rectangle, rounded corners=3pt, draw=accentblue, fill=softblue, text width=3.8cm, align=center, font=\scriptsize, inner sep=5pt, line width=0.7pt},
+    amberbox/.style={rectangle, rounded corners=3pt, draw=amberborder, fill=softamber, text width=3.9cm, align=center, font=\scriptsize, inner sep=5pt, line width=0.7pt},
+    greenbox/.style={rectangle, rounded corners=3pt, draw=greenborder, fill=softgreen, text width=3.9cm, align=center, font=\scriptsize, inner sep=5pt, line width=0.7pt},
+    arrow/.style={-{Stealth[length=2.1mm]}, thick, draw=slateink!85!black}
+]
+\node[box] (p1) {\textbf{1. Initial Forward Pass}\\$y^{(0)} = f_L(\dots f_1(x))$\\Residual $e^{(0)} = y^* - y^{(0)}$};
+\node[amberbox, right=0.8cm of p1] (p2) {\textbf{2. Read-Only Apical Sweep}\\Disjoint $B_{\text{fb}}$ (Weight-Mirrored)\\$a_{\ell-1} = \delta_{\text{soma},\ell} B_{\text{fb},\ell}^\top$};
+\node[greenbox, right=0.8cm of p2] (p3) {\textbf{3. Block-OWM Hidden Step}\\Project raw $g_w$ first: $g_{\text{proj}} = \text{Proj}_P(g_w)$\\Scalar row RMS + null-space decay};
+\node[box, below=1.05cm of p1] (p4) {\textbf{4. Forward Re-Settle}\\Recompute $h^{\text{settled}}$ on updated $W_1\dots W_{L-1}$\\Gives settled residual $e_{\text{settled}}$};
+\node[greenbox, below=1.05cm of p2] (p5) {\textbf{5. Readout Consolidation}\\Gram--Cholesky ($G, H$) solve\\or local delta update on $e_{\text{settled}}$};
+\node[amberbox, below=1.05cm of p3] (p6) {\textbf{6. Precision \& Feedback Update}\\Woodbury update on $P_k$\\Kolen--Pollack update on $B_{\text{fb}}$};
+
+\draw[arrow] (p1) -- (p2);
+\draw[arrow] (p2) -- (p3);
+\draw[arrow] (p3.south) -- ++(0,-0.52) -| (p4.north);
+\draw[arrow] (p4) -- (p5);
+\draw[arrow] (p5) -- (p6);
+\end{tikzpicture}
+\caption{Dataflow of \texttt{PDNCv2}'s two-pass prospective settling and subspace-safe Block-OWM continual protection (zero \texttt{.backward()}, zero weight transport).}
+\label{fig:pdnc_flow}
+\end{figure}
+
+\texttt{PDNCv2} combines five local plasticity rules:
+\begin{enumerate}
+    \item \textbf{Antithetic Weight Mirroring and Kolen--Pollack Alignment:} Forward weights $W_\ell$ and feedback wires $B_{\text{fb},\ell}$ are drawn from disjoint RNG streams. Before data arrives, $40$ zero-mean probes $\pm \xi \sim \mathcal{N}(0,\sigma_p^2 I)$ align $B_{\text{fb}}$ statelessly:
+    \begin{equation}
+    \Delta h(\xi) = \frac{1}{2}\big(f(+\xi) - f(-\xi)\big), \qquad
+    B_{\text{fb}} \leftarrow (1-\eta_{\text{wm}}) B_{\text{fb}} + \eta_{\text{wm}}\frac{X_{\text{norm}}(+\xi)^\top \Delta h(\xi)}{B_p\,\mathbb{E}[x_{\text{norm}}^2]}.
+    \end{equation}
+    Online Kolen--Pollack updates with matched decay $\lambda_{\text{kp}}$ maintain alignment ($\cos(B_{\text{fb}}, J^\top) = 0.9996 \pm 0.00003$ across 20 Pixel Pong seeds).
+    \item \textbf{Two-Pass Prospective Settling:} Like two carpenters carrying a long beam who let one end settle before the other commits, hidden layers first take a half-step ($\beta=0.5$), forward activities re-settle to $h_{\text{settled}}$, and the readout updates against $h_{\text{settled}}$.
+    \item \textbf{Block-OWM, Subspace-Preserving Row RMS, and Null-Space Decay:} Partitioning $\psi$ into $B_{\text{blk}}$ blocks, each precision matrix $P_k$ updates via exact Woodbury inversion:
+    \begin{equation}
+    K_k = P_k X_k^\top, \qquad S_k = \lambda_{\text{owm}} I + X_k K_k, \qquad P_k \leftarrow \frac{1}{2}\big[(P_k - K_k S_k^{-1} K_k^\top) + (\cdot)^\top\big],
+    \end{equation}
+    projecting with MESU floor $f$: $\operatorname{Project}_P(G)_k = (1-f)(G_k P_k) + f G_k$. To fix \texttt{v1}'s continual collapse, \texttt{v2} projects the raw gradient \emph{first}, scales each branch row $r$ by one positive scalar (preserving $(c_r g_{\text{proj},r})\cdot x_{\text{old}} = 0$), and applies decay strictly in the null space ($\lambda_{\text{kp}}\operatorname{Project}_P(W)$). Linear readouts accumulate exact normal equations $G_{\text{gram}} = \lambda_{\text{ridge}} I + \sum \psi_t^\top \psi_t$, $H_{\text{cross}} = \sum \psi_t^\top Y_t$ and solve via Cholesky factorization---algebraically identical to sequential Woodbury RLS and $3.86\times$ faster on GPU ($81{,}936$ samples/s on \texttt{Split-MNIST}).
+    \item \textbf{Constant-Memory $\text{TD}(\lambda)$ Eligibility Traces for RL:} Synapses keep fading traces $\text{elig}_W \leftarrow \gamma\lambda\,\text{elig}_W + \frac{1}{B}\delta_{\text{branch}}^\top \psi$ modulated by scale-only causal TD errors (never mean-shifting $\delta_t = 0$ on silent frames):
+    \begin{equation}
+    \tilde{\delta}_t = \operatorname{clip}\!\left(\frac{\delta_t}{\sqrt{\max(0.25,\;\text{td\_rms\_sq})}},\;-2,\;2\right),
+    \end{equation}
+    combined with elementwise clipping so wide hidden matrices never suffer Frobenius shrinkage.
+    \item \textbf{Burst-Gated Oja and Correlation-Guided SET:} Hebbian sharpening is gated strictly by $|\delta_{\text{branch}}|$ so it stays silent when apical error is zero. Because dense wiring ($1.0$) beat Erd\H{o}s--R\'enyi sparse SET in validation, all M1/M2/Phase-3 winning configs ran dense.
+\end{enumerate}
+
+\begin{figure}[H]
+\begin{lstlisting}[caption={Complete Unified DMCNv2 Forward + PDNCv2 Local Plasticity Pseudocode (Zero .backward()).}]
+WARMUP (before any task data, zero labels):
+  For each layer l: run 40 antithetic Weight Mirror probes (+/- xi) -> align B_fb[l]
+
+SUPERVISED / CONTINUAL STREAMING STEP (x, target y*, dt):
+  1. Forward pass (l = 1..L):
+       If hidden/dendritic layer:
+         e_t = max((1 - alpha_rms)*e_{t-1}, mean(x^2))      # Causal volume knob
+         x_norm = clip(x / sqrt(e_t + eps), -8, 8)
+         s_raw = tanh(0.5 * log(e_t + eps))
+         Update causal transient (x_norm - ema) & complex spines z_k[t]
+         psi = [x_norm, transient, Re(z), Im(z), sigmoid(g)*s_raw, 1]
+         u = psi @ (W * mask)^T;  d = phi_branch(u)         # tanh + dCaAP
+         v = sum_pairs(d_even + d_odd + gamma_mul * d_even * d_odd)
+         h = tanh(v) / sqrt(1 + c_lat * mean(tanh(v)^2))    # Lateral competition
+       If linear_readout:
+         psi = [h_{L-1}, 1];  y_pred = psi @ W_L^T
+  2. Prospective Apical Sweep (read-only through disjoint B_fb):
+       a_{L-1} = y* - y_pred
+       For l = L-1 down to 1: a_{l-1} = apical_to_soma(a_l) @ B_fb[l]^T
+  3. Hidden Settling + Orthogonal Protection (l = 1..L-1):
+       g_proj = BlockOWM_Project(g_w)                       # Project raw grad FIRST
+       g_cond = g_proj / sqrt(branch_rms)                   # Subspace-safe scalar RMS
+       W_l += beta * eta * clip(g_cond - lambda_kp * Project_P(W_l)) * mask
+       B_fb[l] += beta * eta_fb * clip(g_b_cond - lambda_kp * B_fb[l])
+       BlockOWM_Update(P_l, psi_l)
+  4. Forward Re-Settle & Readout Solve:
+       Recompute h_1..h_{L-1} on updated hidden weights -> y_settled
+       If CheckpointedGramHead: G += psi_L^T psi_L; H += psi_L^T y* (Cholesky at ckpt)
+       Else: update W_L locally on (y* - y_settled)
+
+REINFORCEMENT LEARNING EPISODE (UnifiedDMCNv2ActorCritic, O(1) RAM):
+  For each frame t in episode:
+    h_t = Encoder(obs_t); logits = Actor(h_t); V_t = Critic(h_t)
+    Sample a_t ~ softmax(logits); accumulate TD(lambda) traces elig_W, elig_B
+    Step env -> (r_t, obs_{t+1}, done)
+    V_{t+1} = 0 if done else Critic(Encoder(obs_{t+1}, stateless=True), stateless=True)
+    td_norm = clip((r_t + gamma*V_{t+1} - V_t) / sqrt(max(0.25, td_rms_sq)), -2, 2)
+    accum_dW += td_norm * elig_W
+    If done: update td_rms_sq; apply elementwise-clipped BONG step to Encoder, Actor, Critic
+\end{lstlisting}
+\end{figure}
+
+\clearpage
+\section{Step-by-Step Worked Numerical Walkthroughs}
+
+To make the core equations concrete, I trace three real numerical examples by hand.
+
+\begin{workedbox}{Worked Example A: Surviving a $100\times$ Sensor Gain Shock}
+Suppose a 2-channel sensor sees $x_0 = [0.6, -0.8]$ at $t=0$, jumps $100\times$ to $x_1 = [60.0, -80.0]$ at $t=1$, and drops back to $x_2 = [0.3, -0.4]$ at $t=2$ ($\alpha_{\text{rms}} = 0.02, \epsilon_{\text{rms}} = 10^{-6}$).
+
+\textbf{At $t=0$ (baseline):}
+\begin{align*}
+q_0 &= \frac{1}{2}\big(0.6^2 + (-0.8)^2\big) = 0.50, \qquad e_0 = 0.50, \qquad \sqrt{e_0} \approx 0.7071, \\
+\tilde{x}_0 &= \frac{[0.6,\,-0.8]}{0.7071} = [0.8485,\;-1.1314].
+\end{align*}
+\textbf{At $t=1$ ($100\times$ jump):}
+\begin{align*}
+q_1 &= \frac{1}{2}\big(60^2 + (-80)^2\big) = 5000.0 > 0.98\, e_0 = 0.49, \\
+e_1 &= \max(0.49,\; 5000.0) = 5000.0, \qquad \sqrt{e_1} \approx 70.7107, \\
+\tilde{x}_1 &= \frac{[60.0,\,-80.0]}{70.7107} = [0.8485,\;-1.1314] = \tilde{x}_0 \quad (\textbf{exact invariance}).
+\end{align*}
+\textbf{At $t=2$ (drop back down):}
+\begin{align*}
+q_2 &= 0.125, \qquad e_2 = \max(0.98 \times 5000,\; 0.125) = 4900.0,
+\end{align*}
+preventing sudden over-amplification of faint noise right after a loud spike while decaying smoothly over $\sim 50$ ticks.
+\end{workedbox}
+
+\begin{workedbox}{Worked Example B: Remembering Pulse Order Across Silence via Complex Spines}
+Consider one channel receiving an early pulse at $t=0$ ($x_0=1, x_1=x_2=0$) vs.\ a late pulse at $t=2$ ($x_0=x_1=0, x_2=1$), with $\tau = 4.0$ ($r = e^{-1/4} \approx 0.7788$, $1 - r \approx 0.2212$) and $\omega = \pi/2$ ($e^{i\omega} = i$).
+
+\textbf{Case 1 --- Early pulse at $t=0$:}
+\begin{align*}
+z[0] &= (1-r)(1) = 0.2212 + 0i, \\
+z[1] &= r \cdot i \cdot (0.2212) = 0 + 0.1723i, \\
+z[2] &= r \cdot i \cdot (0.1723i) = -0.1342 + 0i \implies [\operatorname{Re}, \operatorname{Im}] = [-0.1342,\; 0.0000].
+\end{align*}
+\textbf{Case 2 --- Late pulse at $t=2$:}
+\begin{align*}
+z[0] &= 0, \qquad z[1] = 0, \\
+z[2] &= (1-r)(1) = +0.2212 + 0i \implies [\operatorname{Re}, \operatorname{Im}] = [+0.2212,\; 0.0000].
+\end{align*}
+At readout time $t=2$, early and late pulses sit in opposite halves of $(\operatorname{Re}(z), \operatorname{Im}(z))$ space ($-0.1342$ vs.\ $+0.2212$), making temporal order linearly separable in constant $O(K d_{\text{in}})$ memory.
+\end{workedbox}
+
+\begin{workedbox}{Worked Example C: Exact Sequential Woodbury vs.\ Checkpointed Gram--Cholesky}
+Suppose a 1D readout has ridge $\lambda = 1.0$ ($P_0 = 1.0, W_0 = 0, G_0 = 1.0, H_0 = 0$) and receives two samples sequentially: $(\psi_1 = 2, y_1 = 4)$ then $(\psi_2 = 1, y_2 = 3)$.
+
+\textbf{Path 1 --- Sequential Woodbury:}
+\begin{align*}
+\text{Step 1:} \quad K_1 &= 1(2) = 2, \quad S_1 = 1 + 2(2) = 5, \quad G_1 = \tfrac{2}{5} = 0.4, \quad E_1 = 4 - 0 = 4, \\
+W_1 &= 0 + 4(0.4) = 1.6, \qquad P_1 = 1 - 0.4(2) = 0.2. \\
+\text{Step 2:} \quad K_2 &= 0.2(1) = 0.2, \quad S_2 = 1 + 1(0.2) = 1.2, \quad G_2 = \tfrac{0.2}{1.2} = \tfrac{1}{6}, \quad E_2 = 3 - 1(1.6) = 1.4, \\
+W_2 &= 1.6 + 1.4\left(\frac{1}{6}\right) = 1.6 + 0.2333 = \frac{11}{6} \approx \mathbf{1.8333}.
+\end{align*}
+\textbf{Path 2 --- Checkpointed Gram--Cholesky:}
+\begin{align*}
+G &= 1 + 2^2 + 1^2 = 6, \qquad H = 0 + 2(4) + 1(3) = 11, \\
+W &= G^{-1} H = \frac{11}{6} \approx \mathbf{1.8333} \quad (\text{algebraically identical, } \mathbf{3.86\times} \text{ faster on GPU}).
+\end{align*}
+\end{workedbox}
+
+\section{Pre-Registered 20-Seed Empirical Results (\texttt{v1} and \texttt{v2})}
+
+Every benchmark below was pre-registered before test runs, tuned strictly on validation seeds (\texttt{999} or \texttt{995--999}), and evaluated across $n=20$ held-out seeds (\texttt{2000--2019}) with live baselines and mandatory null controls.
+
+\subsection{\texttt{v1} Reference Baseline Across Specialized Modules}
+
+\begin{table}[htbp]
+\centering
+\caption{\texttt{DMCN} / \texttt{PDNC} \texttt{v1} reference baselines across specialized modules ($n=20$, seeds \texttt{2000--2019}).}
+\label{tab:v1_ref}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{5.1cm}@{}}
+\toprule
+\textbf{\texttt{v1} Specialized Module \& Task} & \textbf{Headline Metric (Mean $\pm$ 95\% CI)} & \textbf{Strong Reference Baseline} \\
+\midrule
+Unified \texttt{DMCNTorchLayer} ($50\times$-Shock Delayed \texttt{Split-MNIST}, 1 pass) & \textbf{$90.32\% \pm 0.06\%$} (P0 ret $97.77\%$) & Pooled ACIL+RMS $68.66\%$; GRU+RMS+ER-200 $30.88\%$ \\
+\texttt{DMCNTorchLayer} Woodbury (10-Task RGB \texttt{Split-CIFAR-100}, \texttt{MobileNetV2}~\cite{sandler2018}) & \textbf{$68.65\% \pm 0.09\%$} ($0.0035\%$ vs.\ Joint FP64) & Linear-RLS/ACIL $64.99\%$; 10-ep MLP+ER-500 $33.54\%$ \\
+Gram--Cholesky \& $95\%$ Sparse Ternary (RTX 3060) & $81.9\text{k}$ samp/s MNIST ($3.86\times$); $2.58\text{ s}$ C100 ($2.62\times$); Ternary $68.65\%$ & Dense Woodbury $21.2\text{k}$/s MNIST, $6.76\text{ s}$ C100; BP Adam $120.7\text{k}$/s \\
+\texttt{SelfGatingDMCNLayer} (1 config, 3 conflicting tasks) & Lorenz $0.0054 \pm 0.0013$; $100\times$ Shock $0.0928 \pm 0.0103$; 4-Step $100.00\%$ & Uniform gate $0.0064$ / $0.1111$; Raw-only Shock $0.2021$ \\
+\texttt{FactorizedBilinearDMCNLayer} (\texttt{Rule $\times$ Operand} unseen) & \textbf{$99.58\% \pm 0.82\%$} (MSE $0.0017$) & Ablate bilinear $10.83\%$; Dense DMCN $35.42\%$; BP Adam $83.75\%$ \\
+$4\times 4$ Local-Patch \texttt{PDNC} ($16\times 16$ Pixel Pong, 2D mask) & \textbf{$72.25\% \pm 4.68\%$} ($\text{SD}=10.69\%$, $4{,}851$ L1 syns) & Flat BP A2C ($65.5\text{k}$) $72.30\% \pm 3.05\%$ ($\text{SD}=6.97\%$); Frozen $30.50\%$ \\
+Dense \texttt{PDNC Subspace} (Boundary-free 3-Task CL) & \textbf{$83.28\% \pm 0.81\%$} (T0 ret $82.00\%$) & BP SGD $77.85\% \pm 1.28\%$; PDNC Diagonal $71.70\%$ \\
+\texttt{SwarmBoidNetwork} (16-Boid Wind Field, $640$ FLOPs/boid) & Spatial Err \textbf{$3.97 \pm 0.87$}; $31\%$ blind \textbf{$4.32$} & Tuned PID $6.30 \pm 0.80$; Decoupled blind $22.54$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Milestone M1 (\texttt{v2}): Fixing Continual Drift on \texttt{Split-FashionMNIST}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_v2_1_m1_plastic_fmnist.pdf}
+\caption{Milestone M1 v2 ($n=20$, 1-pass boundary-free \texttt{Split-FashionMNIST}, $d=256$, 0~replay). \texttt{DMCNv2} Plastic L1 ($80.54\%$) eliminates \texttt{v1}'s continual collapse ($67.12\%$, $+13.42\text{ pp}$), matches Frozen L1 ($80.84\%$), and preserves Pair-0 retention at $86.05\%$ (vs.\ $0.0\%$ without OWM).}
+\label{fig:m1}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Milestone M1 v2: Boundary-free \texttt{Split-FashionMNIST} ($d=256$, 1~pass, 0~replay, $n=20$).}
+\label{tab:m1}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+\textbf{Model / Ablation / Baseline / Null} & \textbf{10-Class Acc $\pm$ CI} & \textbf{Pair-0 Ret $\pm$ CI} & \textbf{L1 Drift} & \textbf{Status} \\
+\midrule
+\textbf{\texttt{DMCNv2} Plastic L1 (0 \texttt{.backward()})} & \textbf{$80.54 \pm 0.18\%$} & \textbf{$86.05 \pm 0.33\%$} & $0.0163$ & \textbf{PASS} (4/4 falsifiers) \\
+\texttt{DMCNv2} Frozen L1 (matched Gram head) & $80.84 \pm 0.09\%$ & $86.80 \pm 0.23\%$ & $0.0000$ & Parity ($-0.30\text{ pp}$) \\
+\texttt{DMCNv2} Shuffle Apical & $80.04 \pm 0.15\%$ & --- & --- & $-0.50\text{ pp}$ vs.\ intact \\
+\texttt{DMCNv2} Ablate OWM (\texttt{-OWM}) & $19.94 \pm 0.00\%$ & $0.00\%$ & $0.8993$ & $-60.60\text{ pp}$ collapse \\
+\texttt{v1 PDNC Subspace} (live re-run) & $67.12 \pm 0.33\%$ & $55.06 \pm 1.03\%$ & --- & $-13.42\text{ pp}$ behind \texttt{v2} \\
+\texttt{Linear-RLS} ($784 \to 10$ exact ridge) & \textbf{$81.10 \pm 0.00\%$} & \textbf{$87.50 \pm 0.00\%$} & --- & Raw pixel linear ceiling \\
+\texttt{BP MLP} (SGD / Adam / Oracle EWC, 0 replay) & $19.92 / 19.88 / 19.89\%$ & $0.00\%$ & --- & Forgets Pairs 0--3 \\
+Nulls (Blind / Maj.\ / Shuf.\ / Untr.) & $10.00 / 10.00 / 9.75 / 9.13\%$ & --- & --- & \textbf{PASS} ($\le 15\%$) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+*(Prior run disclosure: an earlier M1 run scored $80.91\%$ but failed the shuffled-label null at $39.85\%$ because labels were shuffled within each pair; preserving that run, M1 v2 used a global 10-class shuffle and passed 4/4 falsifiers with null $9.75\%$.)*
+
+\subsection{Milestone M2 (\texttt{v3}): Coordinate-Free $16\times 16$ Pixel Pong RL}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_v2_2_m2_pong_rl.pdf}
+\caption{Milestone M2 v3 ($n=20$, raw $16\times 16$ Pixel Pong, zero 2D spatial patch masks, zero \texttt{.backward()}). Clean linear readouts and near-zero Critic/Actor init lift hit rate to $81.40\%$ standard ($\text{SD}=7.80\%$) and $82.05\%$ under random pixel permutation.}
+\label{fig:m2}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Milestone M2 v3: Coordinate-free $16\times 16$ Pixel Pong RL ($n=20$, seeds \texttt{2000--2019}).}
+\label{tab:m2}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Agent / Ablation / Null} & \textbf{L1 Weights} & \textbf{Std Hit (\%)} & \textbf{SD} & \textbf{Perm Hit (\%)} & \textbf{OOD Hit (\%)} \\
+\midrule
+\textbf{\texttt{DMCNv2} M2-v3 (0 \texttt{.backward()}, 0 2D mask)} & $131{,}584$ & \textbf{$81.40 \pm 3.42$} & $7.80\%$ & \textbf{$82.05 \pm 3.28$} & \textbf{$58.25 \pm 2.97$} \\
+\texttt{Ablate Weight Mirror} & $131{,}584$ & $79.15 \pm 4.80$ & $10.95\%$ & --- & --- \\
+\texttt{Ablate Eligibility} & $131{,}584$ & $54.35 \pm 6.89$ & $15.72\%$ & --- & --- \\
+\texttt{Frozen Layer 1} & $131{,}584$ & $43.55 \pm 3.75$ & $8.55\%$ & --- & --- \\
+\texttt{Flat BP A2C} (Monte Carlo, \texttt{v1} baseline) & $65{,}536$ & $72.30 \pm 3.05$ & $6.97\%$ & $71.95 \pm 3.15$ & $49.70 \pm 2.90$ \\
+Nulls (Blind / ShufAp / ShufRew / Rand / Untr) & --- & $25.7 / 24.9 / 23.3 / 22.2 / 20.1$ & $3.9$--$7.1\%$ & --- & --- \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\caveatbox{Baseline Asymmetry Disclosure}{%
+M2-v3 used $2\times$ L1 weights ($131{,}584$ vs.\ $65{,}536$) plus online $\text{TD}(\lambda)$ versus \texttt{v1}'s Monte Carlo A2C; a parameter-matched $\text{TD}(\lambda)$ Backprop A2C baseline remains to be run.
+}
+
+\subsection{Phase 3: Single-Config Six-Domain Gauntlet}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_v2_3_phase3_gauntlet.pdf}
+\caption{Phase 3 Single-Config Gauntlet ($n=20$, one identical frozen \texttt{UnifiedDMCNv2Config} across all 6 domains). Passes D1, D2, D3b/c, and D5 cleanly while exposing honest misses on D3a vs.\ Persistence, D4 composition, and D6 \texttt{ShuffleApical} ceiling.}
+\label{fig:gauntlet}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Phase 3 Single-Config Multi-Domain Gauntlet ($n=20$, identical hyperparameters across all 6 domains).}
+\label{tab:gauntlet}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llllc@{}}
+\toprule
+\textbf{Domain (Dims)} & \textbf{\texttt{DMCNv2} Single Config} & \textbf{Matched Baselines} & \textbf{Null Controls} & \textbf{Falsifier} \\
+\midrule
+D1: $50\times$-Shock Delayed \texttt{Split-MNIST} & \textbf{$85.85 \pm 0.07\%$} & Pooled ACIL+RMS $65.46\%$; Static $19.83\%$ & Untr $10.5$, Blind $10.1$, Shuf $10.0$ & \textbf{PASS} \\
+D2: 10-Task RGB \texttt{Split-CIFAR-100} & \textbf{$66.18 \pm 0.07\%$} & Linear-RLS $64.99\%$; BP Adam $1.17\%$ & Untr $1.0$, Blind $1.0$, Shuf $1.0$ & \textbf{PASS} \\
+D3a: Chaotic Lorenz (NMSE $\downarrow$) & $0.0112 \pm 0.0024$ & \textbf{Persistence $0.0097 \pm 0.0013$} & Shuf $0.3766 \pm 0.0296$ & \textbf{PASS} \\
+D3b: $100\times$ Gain Shock (NMSE $\downarrow$) & \textbf{$0.0732 \pm 0.0065$} & BP Adam $0.2018 \pm 0.0099$ & Shuf $1.0426 \pm 0.0339$ & (F3) \\
+D3c: 4-Step Delayed Cue & \textbf{$100.00 \pm 0.00\%$} & --- & Blind $50.0\%$, Shuf $47.6\%$ & (F3) \\
+D4: Zero-Shot \texttt{Rule $\times$ Operand} & $80.42 \pm 4.72\%$ & \textbf{BP Adam $97.42 \pm 2.15\%$}, Lin $18.0\%$ & Untr $11.3$, Blind $10.4$, Shuf $6.6$ & \textbf{FAIL} ($<85\%$) \\
+D5: Raw $16\times 16$ Pixel Pong RL & \textbf{Std $87.00\%$ / Perm $85.50\%$} & Flat BP A2C ($65.5\text{k}$) $72.30\%$ & Untr $23.9$, Blind $28.7$, ShufRew $22.8$ & \textbf{PASS} \\
+D6: Depth-3 24D Noisy XOR & \textbf{$94.61 \pm 0.62\%$} & BP Depth-3 $95.95\%$; Lin $49.49\%$ & Blind $50.9$, \textbf{ShufAp $81.09\%$} & \textbf{FAIL} ($>60\%$) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Honest Negative Results, Refutations, and Conclusion}
+
+Table~\ref{tab:negatives} consolidates every refuted hypothesis, protocol failure, and remaining engineering gap across \texttt{v1} and \texttt{v2}.
+
+\begin{table}[H]
+\centering
+\caption{Consolidated negative results, refutations, and open scientific gaps across \texttt{v1} and \texttt{v2}.}
+\label{tab:negatives}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}p{3.8cm}p{4.3cm}p{6.5cm}@{}}
+\toprule
+\textbf{Finding / Failure} & \textbf{Observed 20-Seed Result} & \textbf{Root Cause \& Scientific Takeaway} \\
+\midrule
+Unsupervised Motion-Oja Pixel L1 (\texttt{v1}) & \textbf{REFUTED:} $39.05\%$ vs.\ $45.30\%$ frozen L1 & Unsupervised competition without top-down burst gating latched onto bright paddles and ignored the dim ball. \\
+Random Sparse SET vs.\ Dense (M1 \& M2) & Val $25.3\%$--$45.7\%$ (Pong) / $54.2\%$ (FMNIST) vs.\ $69.3\%$ / $80.5\%$ dense & On sparse $2\times 2$-ball screens, random sparse fan-in rarely links ball and paddle; post-projection masking also breaks $(gP)x_{\text{old}}=0$. \\
+M1 v1 Shuffle Bug \& M2 v1/v2 Failures & M1 v1 null $39.85\%$; M2 v2 $64.70\%$ ($\text{SD}=12.72\%$) & Fixed in M1 v2 ($9.75\%$ null) and M2 v3 ($81.40\%$, $\text{SD}=7.80\%$); earlier failure logs preserved intact. \\
+Plastic L1 Parity vs.\ Superiority (M1 v2) & $80.54\%$ plastic vs.\ $80.84\%$ frozen vs.\ $81.10\%$ Linear-RLS & Full-rank OWM prevents forgetting ($+60.60\text{ pp}$ vs.\ \texttt{-OWM}), yet 1-pass plastic L1 still does not beat frozen random features on \texttt{Split-FMNIST}. \\
+Phase-3 Composition (D4) \& Lorenz (D3a) & D4: $80.42\%$ vs.\ BP $97.42\%$; D3a: $0.0112$ vs.\ Persist $0.0097$ & General cell without \texttt{v1}'s 16-branch sparse Oja drops $-17\text{ pp}$ on \texttt{Rule $\times$ Op}; shared $\text{ridge}=1.0$ + RMS trades Lorenz precision for $100\times$ shock survival. \\
+Phase-3 Depth-3 \texttt{ShuffleApical} (D6) & \texttt{ShuffleApical} $= 81.09\%$ vs.\ intact $94.61\%$ & Exact \texttt{GramCholesky} readout already extracts $81.1\%$ from a 2-layer multiplicative basis; local apical credit adds $+13.53\text{ pp}$ on top. \\
+Baseline \& Hardware Gaps & $2\times$--$4\times$ L1 weights in M2/D5 vs.\ MC-A2C; $O(d_\psi^2)$ Gram RAM & Still needs a parameter-matched $\text{TD}(\lambda)$ Backprop A2C baseline, a continual task where plastic OWM beats frozen RLS, and bit-packed sparse kernels. \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Conclusion:} \texttt{DMCNv2} and \texttt{PDNCv2} unify causal gain control, complex ZOH oscillatory spines, paired \texttt{dCaAP} + multiplicative dendrites, and transport-free \texttt{Block-OWM} / Kolen--Pollack / $\text{TD}(\lambda)$ plasticity into one autograd-free cellular circuit---eliminating \texttt{v1}'s continual hidden-layer collapse ($80.54\%$ vs.\ $67.12\%$), eliminating hardcoded 2D spatial masks in raw pixel RL ($81.40\%$--$87.00\%$ standard, $82.05\%$--$85.50\%$ permuted), and running one frozen configuration across six incompatible domains under 20-seed falsification tests.
+
+\clearpage
+\section*{Appendix: Frozen \texttt{v2} Hyperparameters and Code Availability}
+{\sloppy\small
+\begin{itemize}
+    \item \textbf{M1 v2 (\texttt{c4\_dense\_1blk\_owm}):} \texttt{n\_branches=2}, \texttt{n\_spine\_scales=0}, \texttt{gamma\_mul=0.5}, \texttt{dcaap\_mix=0.25}, \texttt{lateral\_strength=0.1}, \texttt{connectivity\_density=1.0}, \texttt{owm\_blocks=1}, \texttt{owm\_ridge=20.0}, \texttt{mesu\_floor=0.0}, \texttt{eta=eta\_fb=0.002}, \texttt{eta\_oja=0.001}, \texttt{lambda\_kp=0.002}, \texttt{weight\_init\_scale=1.6}, \texttt{readout\_solve\_every=8}, \texttt{readout\_ridge=20.0}.
+    \item \textbf{M2 v3 (\texttt{v3\_c4\_clean\_eta0015\_fast\_v}):} \texttt{d\_hid=128}, \texttt{n\_branches=2}, \texttt{n\_spine\_scales=0}, \texttt{gamma\_mul=0.3}, \texttt{dcaap\_mix=0.15}, \texttt{lateral\_strength=0.05}, \texttt{connectivity\_density=1.0}, \texttt{eta=eta\_fb=0.0015}, \texttt{critic\_eta\_mult=2.0}, \texttt{critic\_apical\_weight=0.5}, \texttt{lambda\_kp=0.001}, \texttt{beta\_rms=0.99}, \texttt{gamma\_elig=0.95}, \texttt{lambda\_elig=0.995}, \texttt{weight\_init\_scale=0.8}, \texttt{beta\_entropy=0.015}, \texttt{clean\_readout\_heads=True} ($0.12\times$ Actor / $0.03\times$ Critic init).
+    \item \textbf{Phase 3 Gauntlet (\texttt{g2\_spines3\_ridge1\_eta002}):} \texttt{n\_branches=2}, \texttt{n\_spine\_scales=3}, \texttt{tau\_min=2.0}, \texttt{tau\_max=24.0}, \texttt{gamma\_mul=0.4}, \texttt{dcaap\_mix=0.2}, \texttt{lateral\_strength=0.05}, \texttt{connectivity\_density=1.0}, \texttt{owm\_blocks=4}, \texttt{owm\_ridge=1.0}, \texttt{mesu\_floor=0.02}, \texttt{use\_gram\_cholesky\_readout=True}, \texttt{eta=eta\_fb=0.002}, \texttt{eta\_wm=0.08}, \texttt{eta\_oja=0.0}, \texttt{eta\_scale\_gate=0.08}, \texttt{lambda\_kp=0.001}, \texttt{weight\_init\_scale=1.0}.
+\end{itemize}
+}
+
+\textbf{Code and Data Availability:} All source code, unit tests, pre-registrations, figure scripts, and 20-seed result logs are publicly available at \url{https://github.com/shiva2321/Biological-Machanical-Nuron}.
+
+\begin{thebibliography}{99}
+\small
+\bibitem{akrout2019} Akrout, M., Wilson, C., Humphreys, P., Lillicrap, T., \& Tweed, D.\ B.\ (2019). Deep learning without weight transport. \textit{Advances in Neural Information Processing Systems (NeurIPS)}, 32.
+\bibitem{benna2016} Benna, M.\ K., \& Fusi, S.\ (2016). Computational principles of synaptic memory consolidation. \textit{Nature Neuroscience}, 19(12), 1697--1706.
+\bibitem{carandini2012} Carandini, M., \& Heeger, D.\ J.\ (2012). Normalization as a canonical neural computation. \textit{Nature Reviews Neuroscience}, 13(1), 51--62.
+\bibitem{gerstner2018} Gerstner, W., Lehmann, M., Liakoni, V., Corneil, D., \& Brea, J.\ (2018). Eligibility traces and plasticity on behavioral time scales: experimental support of neoHebbian three-factor learning rules. \textit{Frontiers in Neural Circuits}, 12, Article 53.
+\bibitem{gidon2020} Gidon, A., Zolnik, T.\ A., Fidzinski, P., et al.\ (2020). Dendritic action potentials and computation in human layer 2/3 cortical neurons. \textit{Science}, 367(6473), 83--87.
+\bibitem{kolen1994} Kolen, J.\ F., \& Pollack, J.\ B.\ (1994). Backpropagation without weight transport. \textit{Proceedings of the IEEE International Conference on Neural Networks (ICNN)}, 3, 1375--1380.
+\bibitem{larkum2013} Larkum, M.\ (2013). A cellular mechanism for cortical associations: an organizing principle for the cerebral cortex. \textit{Trends in Neurosciences}, 36(3), 141--151.
+\bibitem{lillicrap2016} Lillicrap, T.\ P., Cownden, D., Tweed, D.\ B., \& Akerman, C.\ J.\ (2016). Random synaptic feedback weights support error backpropagation for deep learning. \textit{Nature Communications}, 7, 13276.
+\bibitem{mcdonnell2023} McDonnell, M.\ D., Gong, D., Parvaneh, A., Abbasnejad, E., \& van den Hengel, A.\ (2023). RanPAC: Random projections and pre-trained models for continual learning. \textit{Advances in Neural Information Processing Systems (NeurIPS)}, 36, 12022--12053.
+\bibitem{orvieto2023} Orvieto, A., Smith, S.\ L., Gu, A., Fernando, A., Gulcehre, C., Pascanu, R., \& De, S.\ (2023). Resurrecting recurrent neural networks for long sequences. \textit{Proceedings of the 40th International Conference on Machine Learning (ICML 2023)}, PMLR 202, 26670--26698.
+\bibitem{poirazi2003} Poirazi, P., Brannon, T., \& Mel, B.\ W.\ (2003). Pyramidal neuron as two-layer neural network. \textit{Neuron}, 37(6), 989--999.
+\bibitem{sacramento2018} Sacramento, J., Ponte Costa, R., Bengio, Y., \& Senn, W.\ (2018). Dendritic cortical microcircuits approximate the backpropagation algorithm. \textit{Advances in Neural Information Processing Systems (NeurIPS)}, 31, 8721--8732.
+\bibitem{sandler2018} Sandler, M., Howard, A., Zhu, M., Zhmoginov, A., \& Chen, L.-C.\ (2018). MobileNetV2: Inverted residuals and linear bottlenecks. \textit{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 4510--4520.
+\bibitem{song2024} Song, Y., Millidge, B., Salvatori, T., Lukasiewicz, T., Xu, Z., \& Bogacz, R.\ (2024). Inferring neural activity before plasticity as a foundation for learning beyond backpropagation. \textit{Nature Neuroscience}, 27, 348--358.
+\bibitem{turrigiano1998} Turrigiano, G.\ G., Leslie, K.\ R., Desai, N.\ S., Rutherford, L.\ C., \& Nelson, S.\ B.\ (1998). Activity-dependent scaling of quantal amplitude in neocortical neurons. \textit{Nature}, 391, 892--896.
+\bibitem{voelker2019} Voelker, A.\ R., Kaji\'c, I., \& Eliasmith, C.\ (2019). Legendre memory units: continuous-time representation in recurrent neural networks. \textit{Advances in Neural Information Processing Systems (NeurIPS)}, 32, 15544--15553.
+\bibitem{zeng2019} Zeng, G., Chen, Y., Cui, B., \& Yu, S.\ (2019). Continual learning of context-dependent processing in neural networks. \textit{Nature Machine Intelligence}, 1, 364--372.
+\bibitem{zhuang2022} Zhuang, H., Weng, Z., Wei, H., Xie, R., Toh, K.-A., \& Lin, Z.\ (2022). ACIL: Analytic class-incremental learning with absolute memorization and privacy protection. \textit{Advances in Neural Information Processing Systems (NeurIPS)}, 35, 11602--11614.
+\end{thebibliography}
+
+\end{document}

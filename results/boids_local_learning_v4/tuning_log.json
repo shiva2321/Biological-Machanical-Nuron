@@ -1,0 +1,115 @@
+{
+  "tuning_seeds": [
+    100,
+    101,
+    102
+  ],
+  "trials": [
+    {
+      "task": "taskB",
+      "lr": 0.008,
+      "val_dmcn_acc": 84.16666785875957
+    },
+    {
+      "task": "taskB",
+      "lr": 0.012,
+      "val_dmcn_acc": 71.57407402992249
+    },
+    {
+      "task": "taskB",
+      "lr": 0.016,
+      "val_dmcn_acc": 63.796295722325645
+    },
+    {
+      "task": "taskB",
+      "lr": 0.022,
+      "val_dmcn_acc": 58.24074149131775
+    },
+    {
+      "task": "taskC1",
+      "thresh": 2.0,
+      "rebabble": 16,
+      "val_pre_plus_post": 1.0311216367372706
+    },
+    {
+      "task": "taskC1",
+      "thresh": 2.4,
+      "rebabble": 18,
+      "val_pre_plus_post": 0.48510634698495547
+    },
+    {
+      "task": "taskC1",
+      "thresh": 2.8,
+      "rebabble": 18,
+      "val_pre_plus_post": 0.33718028035558695
+    },
+    {
+      "task": "taskC1",
+      "thresh": 2.4,
+      "rebabble": 22,
+      "val_pre_plus_post": 0.5500761964644888
+    }
+  ],
+  "selected_hparams": {
+    "taskA_lr": 0.02,
+    "taskB_lr": 0.008,
+    "taskC1_lr": 0.06,
+    "taskC1_thresh": 2.8,
+    "taskC1_rebabble": 18,
+    "taskC2_lr": 0.06,
+    "taskC2_rebabble": 24,
+    "taskE_lr": 0.015,
+    "taskE_stiffness": 20.0,
+    "taskE_pull": 0.12
+  },
+  "_meta": {
+    "exp_id": "boids_local_learning_v4",
+    "git_commit": "09ec369aa0ff6d9b533ffe16d9e329d7a31f2f4d",
+    "git_dirty": true,
+    "seeds": [
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019
+    ],
+    "config": {
+      "purpose": "validation_tuning",
+      "selected_hparams": {
+        "taskA_lr": 0.02,
+        "taskB_lr": 0.008,
+        "taskC1_lr": 0.06,
+        "taskC1_thresh": 2.8,
+        "taskC1_rebabble": 18,
+        "taskC2_lr": 0.06,
+        "taskC2_rebabble": 24,
+        "taskE_lr": 0.015,
+        "taskE_stiffness": 20.0,
+        "taskE_pull": 0.12
+      }
+    },
+    "command": "rpn/benchmarks/boids_local_learning_v4_benchmark.py --mode both --workers 6",
+    "timestamp_utc": "2026-11-29T18:19:47+00:00",
+    "python": "3.12.10",
+    "tuning_seeds": [
+      100,
+      101,
+      102
+    ]
+  }
+}

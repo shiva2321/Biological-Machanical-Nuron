@@ -1,0 +1,178 @@
+{
+  "tuning_seeds": [
+    100,
+    101,
+    102
+  ],
+  "trials": [
+    {
+      "task": "taskA",
+      "lr": 0.12,
+      "beta": 0.8,
+      "val_dmcn_acc": 58.66666634877523
+    },
+    {
+      "task": "taskA",
+      "lr": 0.16,
+      "beta": 0.85,
+      "val_dmcn_acc": 63.50000103314718
+    },
+    {
+      "task": "taskA",
+      "lr": 0.22,
+      "beta": 0.88,
+      "val_dmcn_acc": 75.0
+    },
+    {
+      "task": "taskA",
+      "lr": 0.28,
+      "beta": 0.9,
+      "val_dmcn_acc": 61.00000043710073
+    },
+    {
+      "task": "taskB",
+      "lr": 0.03,
+      "beta": 0.8,
+      "val_dmcn_acc": 95.64814766248067
+    },
+    {
+      "task": "taskB",
+      "lr": 0.045,
+      "beta": 0.85,
+      "val_dmcn_acc": 95.83333333333333
+    },
+    {
+      "task": "taskB",
+      "lr": 0.06,
+      "beta": 0.88,
+      "val_dmcn_acc": 91.29629731178284
+    },
+    {
+      "task": "taskB",
+      "lr": 0.08,
+      "beta": 0.9,
+      "val_dmcn_acc": 88.05555701255798
+    },
+    {
+      "task": "taskE",
+      "lr": 0.035,
+      "stiffness": 8.0,
+      "pull": 0.06,
+      "val_avg_acc": 46.265432238578796
+    },
+    {
+      "task": "taskE",
+      "lr": 0.045,
+      "stiffness": 12.0,
+      "pull": 0.08,
+      "val_avg_acc": 44.16666610373391
+    },
+    {
+      "task": "taskE",
+      "lr": 0.055,
+      "stiffness": 16.0,
+      "pull": 0.1,
+      "val_avg_acc": 42.19135791063309
+    },
+    {
+      "task": "taskE",
+      "lr": 0.045,
+      "stiffness": 6.0,
+      "pull": 0.05,
+      "val_avg_acc": 51.790123515658905
+    },
+    {
+      "task": "taskF_fmnist",
+      "lr": 0.03,
+      "beta": 0.8,
+      "val_dmcn_acc": 78.55000495910645
+    },
+    {
+      "task": "taskF_fmnist",
+      "lr": 0.045,
+      "beta": 0.85,
+      "val_dmcn_acc": 77.25000381469727
+    },
+    {
+      "task": "taskF_fmnist",
+      "lr": 0.06,
+      "beta": 0.88,
+      "val_dmcn_acc": 75.38333733876546
+    },
+    {
+      "task": "taskF_fmnist",
+      "lr": 0.08,
+      "beta": 0.9,
+      "val_dmcn_acc": 72.98333843549092
+    }
+  ],
+  "selected_hparams": {
+    "taskA_lr": 0.22,
+    "taskA_beta": 0.88,
+    "taskB_lr": 0.045,
+    "taskB_beta": 0.85,
+    "taskC1_lr": 0.06,
+    "taskC2_lr": 0.06,
+    "taskD_lr": 0.1,
+    "taskE_lr": 0.045,
+    "taskE_beta": 0.85,
+    "taskE_stiffness": 6.0,
+    "taskE_pull": 0.05,
+    "taskF_lr": 0.03,
+    "taskF_beta": 0.8
+  },
+  "_meta": {
+    "exp_id": "boids_local_learning_v7",
+    "git_commit": "0209cef84be6e7fc3258b15b759892df460daaf5",
+    "git_dirty": true,
+    "seeds": [
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019
+    ],
+    "config": {
+      "purpose": "validation_tuning",
+      "selected_hparams": {
+        "taskA_lr": 0.22,
+        "taskA_beta": 0.88,
+        "taskB_lr": 0.045,
+        "taskB_beta": 0.85,
+        "taskC1_lr": 0.06,
+        "taskC2_lr": 0.06,
+        "taskD_lr": 0.1,
+        "taskE_lr": 0.045,
+        "taskE_beta": 0.85,
+        "taskE_stiffness": 6.0,
+        "taskE_pull": 0.05,
+        "taskF_lr": 0.03,
+        "taskF_beta": 0.8
+      },
+      "fmnist_device": "cuda"
+    },
+    "command": "rpn/benchmarks/boids_local_learning_v7_benchmark.py --mode both --workers 6",
+    "timestamp_utc": "2026-11-30T05:50:38+00:00",
+    "python": "3.12.10",
+    "tuning_seeds": [
+      100,
+      101,
+      102
+    ]
+  }
+}

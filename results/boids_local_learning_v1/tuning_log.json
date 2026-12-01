@@ -1,0 +1,209 @@
+{
+  "tuning_seeds": [
+    100,
+    101,
+    102
+  ],
+  "trials": [
+    {
+      "task": "task1_neuro",
+      "lr": 0.05,
+      "sigma": 0.15,
+      "val_mean_acc": 66.91666642824809
+    },
+    {
+      "task": "task1_neuro",
+      "lr": 0.08,
+      "sigma": 0.2,
+      "val_mean_acc": 67.24999944368999
+    },
+    {
+      "task": "task1_neuro",
+      "lr": 0.12,
+      "sigma": 0.25,
+      "val_mean_acc": 76.25000079472859
+    },
+    {
+      "task": "task1_neuro",
+      "lr": 0.04,
+      "sigma": 0.25,
+      "val_mean_acc": 57.08333353201548
+    },
+    {
+      "task": "task1_contrast",
+      "lr": 0.04,
+      "val_mean_acc": 53.9166659116745
+    },
+    {
+      "task": "task1_contrast",
+      "lr": 0.08,
+      "val_mean_acc": 54.416666428248085
+    },
+    {
+      "task": "task1_contrast",
+      "lr": 0.12,
+      "val_mean_acc": 57.58333404858907
+    },
+    {
+      "task": "task1_contrast",
+      "lr": 0.16,
+      "val_mean_acc": 62.499999006589256
+    },
+    {
+      "task": "task2_contrast",
+      "lr": 0.03,
+      "val_mean_acc": 77.59259243806203
+    },
+    {
+      "task": "task2_contrast",
+      "lr": 0.06,
+      "val_mean_acc": 86.85185213883717
+    },
+    {
+      "task": "task2_contrast",
+      "lr": 0.1,
+      "val_mean_acc": 89.95370368162791
+    },
+    {
+      "task": "task2_contrast",
+      "lr": 0.15,
+      "val_mean_acc": 91.2037044763565
+    },
+    {
+      "task": "task3_neuro",
+      "lr": 0.02,
+      "sigma": 0.2,
+      "val_post_mae": 1.8846061393796187
+    },
+    {
+      "task": "task3_neuro",
+      "lr": 0.04,
+      "sigma": 0.25,
+      "val_post_mae": 1.2278369327196879
+    },
+    {
+      "task": "task3_neuro",
+      "lr": 0.06,
+      "sigma": 0.3,
+      "val_post_mae": 1.2879983751561501
+    },
+    {
+      "task": "task3_neuro",
+      "lr": 0.08,
+      "sigma": 0.25,
+      "val_post_mae": 1.6309565851816619
+    },
+    {
+      "task": "task3_pred",
+      "lr": 0.04,
+      "val_post_mae": 1.3749834172320796
+    },
+    {
+      "task": "task3_pred",
+      "lr": 0.08,
+      "val_post_mae": 1.5193794137177488
+    },
+    {
+      "task": "task3_pred",
+      "lr": 0.12,
+      "val_post_mae": 1.9394369038319657
+    },
+    {
+      "task": "task3_pred",
+      "lr": 0.18,
+      "val_post_mae": 1.6004999066655572
+    },
+    {
+      "task": "task4_pred",
+      "lr": 0.03,
+      "val_post_nmse": 0.02855110230545203
+    },
+    {
+      "task": "task4_pred",
+      "lr": 0.06,
+      "val_post_nmse": 0.026516912505030632
+    },
+    {
+      "task": "task4_pred",
+      "lr": 0.1,
+      "val_post_nmse": 0.023766875887910526
+    },
+    {
+      "task": "task4_pred",
+      "lr": 0.15,
+      "val_post_nmse": 0.02172487663726012
+    }
+  ],
+  "selected_hparams": {
+    "task1_boids3_lr": 0.05,
+    "task1_pred_lr": 0.04,
+    "task1_neuro_lr": 0.12,
+    "task1_neuro_sigma": 0.25,
+    "task1_contrast_lr": 0.16,
+    "task2_boids3_lr": 0.04,
+    "task2_pred_lr": 0.03,
+    "task2_neuro_lr": 0.03,
+    "task2_neuro_sigma": 0.15,
+    "task2_contrast_lr": 0.15,
+    "task3_neuro_lr": 0.04,
+    "task3_neuro_sigma": 0.25,
+    "task3_pred_lr": 0.04,
+    "task4_pred_lr": 0.15,
+    "task4_neuro_lr": 0.02
+  },
+  "_meta": {
+    "exp_id": "boids_local_learning_v1",
+    "git_commit": "4d3de08e6764dd5be2cb0c1f8672da3914701056",
+    "git_dirty": true,
+    "seeds": [
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019
+    ],
+    "config": {
+      "purpose": "validation_tuning",
+      "selected_hparams": {
+        "task1_boids3_lr": 0.05,
+        "task1_pred_lr": 0.04,
+        "task1_neuro_lr": 0.12,
+        "task1_neuro_sigma": 0.25,
+        "task1_contrast_lr": 0.16,
+        "task2_boids3_lr": 0.04,
+        "task2_pred_lr": 0.03,
+        "task2_neuro_lr": 0.03,
+        "task2_neuro_sigma": 0.15,
+        "task2_contrast_lr": 0.15,
+        "task3_neuro_lr": 0.04,
+        "task3_neuro_sigma": 0.25,
+        "task3_pred_lr": 0.04,
+        "task4_pred_lr": 0.15,
+        "task4_neuro_lr": 0.02
+      }
+    },
+    "command": "python -u rpn/benchmarks/boids_local_learning_benchmark.py --mode both --cpu --workers 6",
+    "timestamp_utc": "2026-11-29T08:56:27+00:00",
+    "python": "3.12.10",
+    "tuning_seeds": [
+      100,
+      101,
+      102
+    ]
+  }
+}

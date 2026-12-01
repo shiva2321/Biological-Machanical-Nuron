@@ -188,6 +188,7 @@ def make_fig0_architecture() -> None:
     fig.tight_layout()
     fig.savefig(OUT_DIR / "fig_v2_0_architecture.png", dpi=300, bbox_inches="tight")
     fig.savefig(OUT_DIR / "fig_v2_0_architecture.svg", bbox_inches="tight")
+    fig.savefig(OUT_DIR / "fig_v2_0_architecture.pdf", bbox_inches="tight")
     plt.close(fig)
 
 
@@ -250,6 +251,7 @@ def make_fig1_m1_plastic_fmnist() -> None:
     fig.tight_layout()
     fig.savefig(OUT_DIR / "fig_v2_1_m1_plastic_fmnist.png", dpi=300, bbox_inches="tight")
     fig.savefig(OUT_DIR / "fig_v2_1_m1_plastic_fmnist.svg", bbox_inches="tight")
+    fig.savefig(OUT_DIR / "fig_v2_1_m1_plastic_fmnist.pdf", bbox_inches="tight")
     plt.close(fig)
 
 
@@ -337,6 +339,7 @@ def make_fig2_m2_pong_rl() -> None:
     fig.tight_layout()
     fig.savefig(OUT_DIR / "fig_v2_2_m2_pong_rl.png", dpi=300, bbox_inches="tight")
     fig.savefig(OUT_DIR / "fig_v2_2_m2_pong_rl.svg", bbox_inches="tight")
+    fig.savefig(OUT_DIR / "fig_v2_2_m2_pong_rl.pdf", bbox_inches="tight")
     plt.close(fig)
 
 
@@ -453,6 +456,7 @@ def make_fig3_phase3_gauntlet() -> None:
     fig.tight_layout()
     fig.savefig(OUT_DIR / "fig_v2_3_phase3_gauntlet.png", dpi=300, bbox_inches="tight")
     fig.savefig(OUT_DIR / "fig_v2_3_phase3_gauntlet.svg", bbox_inches="tight")
+    fig.savefig(OUT_DIR / "fig_v2_3_phase3_gauntlet.pdf", bbox_inches="tight")
     plt.close(fig)
 
 

@@ -1,0 +1,219 @@
+{
+  "tuning_seeds": [
+    100,
+    101,
+    102
+  ],
+  "trials": [
+    {
+      "task": "taskA",
+      "lr": 0.01,
+      "sigma": 0.22,
+      "val_dmcn_acc": 99.50000047683716
+    },
+    {
+      "task": "taskA",
+      "lr": 0.015,
+      "sigma": 0.25,
+      "val_dmcn_acc": 99.50000047683716
+    },
+    {
+      "task": "taskA",
+      "lr": 0.02,
+      "sigma": 0.25,
+      "val_dmcn_acc": 99.6666669845581
+    },
+    {
+      "task": "taskA",
+      "lr": 0.025,
+      "sigma": 0.28,
+      "val_dmcn_acc": 99.33333396911621
+    },
+    {
+      "task": "taskB",
+      "lr": 0.005,
+      "sigma": 0.15,
+      "val_dmcn_acc": 93.42592755953471
+    },
+    {
+      "task": "taskB",
+      "lr": 0.008,
+      "sigma": 0.16,
+      "val_dmcn_acc": 86.11111243565877
+    },
+    {
+      "task": "taskB",
+      "lr": 0.012,
+      "sigma": 0.18,
+      "val_dmcn_acc": 82.96296397844951
+    },
+    {
+      "task": "taskB",
+      "lr": 0.016,
+      "sigma": 0.2,
+      "val_dmcn_acc": 78.42592597007751
+    },
+    {
+      "task": "taskC1",
+      "lr": 0.04,
+      "rebabble": 14,
+      "val_post_mae": 0.5279790453684091
+    },
+    {
+      "task": "taskC1",
+      "lr": 0.05,
+      "rebabble": 18,
+      "val_post_mae": 0.9470722096976009
+    },
+    {
+      "task": "taskC1",
+      "lr": 0.06,
+      "rebabble": 22,
+      "val_post_mae": 0.3696646333351142
+    },
+    {
+      "task": "taskC1",
+      "lr": 0.07,
+      "rebabble": 16,
+      "val_post_mae": 0.4748354521641189
+    },
+    {
+      "task": "taskC2",
+      "lr": 0.04,
+      "rebabble": 18,
+      "val_post_err": 1.17143615782015
+    },
+    {
+      "task": "taskC2",
+      "lr": 0.05,
+      "rebabble": 22,
+      "val_post_err": 0.18212761662283694
+    },
+    {
+      "task": "taskC2",
+      "lr": 0.06,
+      "rebabble": 26,
+      "val_post_err": 0.18111124370569884
+    },
+    {
+      "task": "taskC2",
+      "lr": 0.07,
+      "rebabble": 20,
+      "val_post_err": 0.18279146258018095
+    },
+    {
+      "task": "taskD",
+      "lr": 0.06,
+      "val_nmse": 0.026437601074576378
+    },
+    {
+      "task": "taskD",
+      "lr": 0.08,
+      "val_nmse": 0.025320729551215965
+    },
+    {
+      "task": "taskD",
+      "lr": 0.1,
+      "val_nmse": 0.024824224102000397
+    },
+    {
+      "task": "taskD",
+      "lr": 0.12,
+      "val_nmse": 0.0249414782350262
+    },
+    {
+      "task": "taskE",
+      "lr": 0.01,
+      "stiffness": 3.0,
+      "pull": 0.02,
+      "val_score": 51.72839512427648
+    },
+    {
+      "task": "taskE",
+      "lr": 0.012,
+      "stiffness": 6.0,
+      "pull": 0.04,
+      "val_score": 52.793209917015496
+    },
+    {
+      "task": "taskE",
+      "lr": 0.012,
+      "stiffness": 12.0,
+      "pull": 0.08,
+      "val_score": 51.589505871136986
+    },
+    {
+      "task": "taskE",
+      "lr": 0.015,
+      "stiffness": 20.0,
+      "pull": 0.12,
+      "val_score": 53.53395061360465
+    }
+  ],
+  "selected_hparams": {
+    "taskA_lr": 0.02,
+    "taskA_sigma": 0.25,
+    "taskB_lr": 0.005,
+    "taskB_sigma": 0.15,
+    "taskC1_lr": 0.06,
+    "taskC1_rebabble": 22,
+    "taskC2_lr": 0.06,
+    "taskC2_rebabble": 26,
+    "taskD_lr": 0.1,
+    "taskE_lr": 0.015,
+    "taskE_stiffness": 20.0,
+    "taskE_anchor_pull": 0.12
+  },
+  "_meta": {
+    "exp_id": "boids_local_learning_v3",
+    "git_commit": "dd6de06b1bd53a6dd6acd6687e6560b248e46b93",
+    "git_dirty": true,
+    "seeds": [
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015,
+      2016,
+      2017,
+      2018,
+      2019
+    ],
+    "config": {
+      "purpose": "validation_tuning",
+      "selected_hparams": {
+        "taskA_lr": 0.02,
+        "taskA_sigma": 0.25,
+        "taskB_lr": 0.005,
+        "taskB_sigma": 0.15,
+        "taskC1_lr": 0.06,
+        "taskC1_rebabble": 22,
+        "taskC2_lr": 0.06,
+        "taskC2_rebabble": 26,
+        "taskD_lr": 0.1,
+        "taskE_lr": 0.015,
+        "taskE_stiffness": 20.0,
+        "taskE_anchor_pull": 0.12
+      }
+    },
+    "command": "rpn/benchmarks/boids_local_learning_v3_benchmark.py --mode both --workers 6",
+    "timestamp_utc": "2026-11-29T18:09:33+00:00",
+    "python": "3.12.10",
+    "tuning_seeds": [
+      100,
+      101,
+      102
+    ]
+  }
+}
